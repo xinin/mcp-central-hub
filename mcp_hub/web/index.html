@@ -1,0 +1,2261 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Hub</title>
+<script>try { const theme = localStorage.getItem("theme"), palette = localStorage.getItem("palette"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; if (palette && palette !== "default") document.documentElement.dataset.palette = palette; } catch {}</script>
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f8a4c'/%3E%3Cpath d='M8 10h6M8 16h6M8 22h6M18 16h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>MCP Hub <span class="version" id="version"></span><span class="chip warn update-chip" id="restartChip" hidden data-i18n="s.restartNeeded">Neustart nötig</span></h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">…</span></div>
+    <nav class="line-tabs" id="tabs">
+      <button data-tab="servers" class="active" data-i18n="s.tabServers">Server</button>
+      <button data-tab="log" data-i18n="s.tabLog">Protokoll</button>
+      <button data-tab="clients">Clients</button>
+      <button data-tab="inspector">Inspector</button>
+      <button data-tab="settings" data-i18n="s.tabSettings">Einstellungen</button>
+    </nav>
+    <div class="profile actions">
+      <button class="btn picker" id="profilePicker">
+        <span class="picker-label" id="profileLabel"></span>
+        <span class="picker-dot" id="profileDot" hidden></span>
+        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>
+      </button>
+      <button class="btn group-btn" id="profileMenuBtn" aria-label="Profil-Optionen" data-i18n-aria="s.profileOptions" aria-haspopup="menu" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
+      </button>
+      <div class="menu" role="menu" id="profileMenu" hidden>
+        <button role="menuitem" id="profileSave" data-i18n="s.saveProfile">Als neues Profil speichern…</button>
+        <button role="menuitem" id="profileUpdate">Profil aktualisieren</button>
+        <hr>
+        <button role="menuitem" id="profileManage" data-i18n="s.manageProfiles">Profile verwalten…</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section data-panel="servers">
+    <div class="toolbar">
+      <input type="search" id="filter" placeholder="Filtern…" aria-label="Server filtern" data-i18n-placeholder="s.filter" data-i18n-aria="s.filterServers">
+      <div class="fgroup">
+        <button type="button" class="sortdir" id="sortDir"></button>
+        <select id="sort" aria-label="Sortierung" data-i18n-aria="s.sort">
+          <option value="recent" data-i18n="s.sortRecent">Zuletzt verwendet</option>
+          <option value="name" data-i18n="s.sortName">Name</option>
+          <option value="config" data-i18n="s.sortConfig">Reihenfolge der Datei</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button class="btn primary add" id="addMenuBtn" aria-label="Hinzufügen" title="Hinzufügen" data-i18n-aria="s.add" data-i18n-title="s.add" aria-haspopup="menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+        </button>
+        <div class="menu" role="menu" id="addMenu" hidden>
+          <button role="menuitem" id="addBtn" data-i18n="s.addServer">Server hinzufügen…</button>
+          <button role="menuitem" id="importBtn" data-i18n="s.import">Importieren…</button>
+          <hr>
+          <button role="menuitem" id="copyJsonBtn" data-i18n="s.copyJson">Als JSON kopieren</button>
+        </div>
+      </div>
+    </div>
+    <div class="tag-filter" id="tagFilter" role="group" aria-label="Nach Tag filtern" data-i18n-aria="s.tagFilter" hidden></div>
+    <div class="list" id="list"></div>
+    <div class="file-line">
+      <p class="hint" data-i18n="s.file">Datei: <code id="cfgPath"></code></p>
+      <button class="btn ghost" id="revealBtn" hidden></button>
+    </div>
+  </section>
+
+  <section data-panel="log" hidden>
+    <div class="toolbar">
+      <select id="callServer" aria-label="Server"><option value="" data-i18n="allServers">Alle Server</option></select>
+      <select id="callClient" aria-label="Client"><option value="" data-i18n="allClients">Alle Clients</option></select>
+      <label class="check"><input type="checkbox" id="callErrors"> <span data-i18n="s.errorsOnly">Nur Fehler</span></label>
+      <label class="check"><input type="checkbox" id="callLeaks"> <span data-i18n="s.leaksOnly">Nur mit Geheimnissen</span></label>
+      <span class="hint" id="callCount" style="margin-left:auto"></span>
+    </div>
+    <details class="card stats" id="stats" open>
+      <summary><h2 data-i18n="s.statistics">Statistik</h2><span class="hint" id="statsScope"></span></summary>
+      <div class="stats-body">
+      <div class="kpis" id="statsKpis"></div>
+      <div class="chart-head">
+        <h3 data-i18n="s.callsPerDay">Aufrufe pro Tag</h3>
+        <div class="legend"><span><i class="sw ok"></i><b data-i18n="s.successful">Erfolgreich</b></span><span><i class="sw err"></i><b data-i18n="s.errors">Fehler</b></span></div>
+      </div>
+      <div class="chart" id="statsChart"></div>
+      <div class="stat-tables">
+        <div>
+          <h3 data-i18n="s.servers">Server</h3>
+          <table class="stat-table" id="statsServers"></table>
+        </div>
+        <div>
+          <h3 data-i18n="s.slowest">Langsamste Tools <span class="hint">nach p95</span></h3>
+          <table class="stat-table" id="statsSlowest"></table>
+          <h3 data-i18n="s.largest">Größte Antworten <span class="hint">nach Median</span></h3>
+          <table class="stat-table" id="statsLargest"></table>
+        </div>
+      </div>
+      </div>
+    </details>
+    <div class="list" id="calls"></div>
+  </section>
+
+  <section data-panel="clients" hidden>
+    <div class="toolbar">
+      <span class="hint" data-i18n="s.clientsHint">Sitzungen seit dem letzten Hub-Start. Clients ohne Live-Stream melden sich nicht immer ab und bleiben dann bis zum Neustart stehen.</span>
+      <span class="hint" id="clientCount" style="margin-left:auto"></span>
+    </div>
+    <div class="list" id="clients"></div>
+  </section>
+
+  <section data-panel="inspector" hidden>
+    <div class="insp-bar">
+      <select id="inspServer" aria-label="Server"></select>
+      <button class="btn primary" id="inspConnect" data-i18n="s.connect">Verbinden</button>
+      <button class="btn" id="inspDisconnect" hidden data-i18n="s.disconnect">Trennen</button>
+      <span class="insp-info" id="inspInfo" data-i18n="s.inspInfo">Verbindet sich direkt mit dem Server, unabhängig vom Hub.</span>
+    </div>
+    <p class="error" id="inspError" style="white-space:pre-wrap"></p>
+    <div class="insp" id="inspMain" hidden>
+      <div class="insp-side">
+        <nav id="inspKinds"></nav>
+        <div class="items" id="inspItems"></div>
+      </div>
+      <div class="detail" id="inspDetail"><p class="desc" data-i18n="s.pickLeft">Links etwas auswählen.</p></div>
+    </div>
+    <details class="raw ilog" id="inspLogBox">
+      <summary data-i18n="s.serverOutput">Server-Ausgabe (stderr &amp; Notifications)</summary>
+      <pre class="log" id="inspLog"></pre>
+    </details>
+  </section>
+
+  <section data-panel="settings" hidden class="settings">
+    <form id="settingsForm" hidden></form>
+    <nav class="settings-nav" id="settingsNav">
+      <button data-sec="clients" class="active" data-i18n="s.secClients">Clients</button>
+      <button data-sec="server" data-i18n="s.secServer">Server</button>
+      <button data-sec="ui" data-i18n="s.secUi">Oberfläche</button>
+    </nav>
+    <div class="settings-pane">
+      <div class="settings-group" data-sec-panel="clients">
+        <div class="card">
+      <div class="hubhead">
+        <div>
+          <h2 data-i18n="s.hubEndpoint">Hub-Endpunkt</h2>
+          <div class="hint" data-i18n="s.hubHint">Alle aktivierten Server gebündelt hinter einer Adresse. Tool-Namen tragen den Server als Präfix (<code>server__tool</code>).</div>
+        </div>
+        <code id="hubUrl"></code>
+      </div>
+      <div class="compact-row">
+        <label class="check"><input type="checkbox" id="hubCompact"> <span data-i18n="s.compactMode">Kompakt-Modus</span></label>
+        <span class="hint" id="compactHint"></span>
+      </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="s.connectClients">Clients verbinden</h2>
+          <span class="hint" data-i18n="s.connectHint">Trägt den Hub in die Konfiguration des Clients ein, im Kompakt-Modus mit der Kompakt-URL. Vor jeder Änderung entsteht daneben eine Sicherung mit Zeitstempel (*.mcp-hub-…bak), die letzten fünf bleiben erhalten.</span></div>
+          <div class="int-list" id="integrations"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="s.manualSetup">Von Hand einrichten</h2>
+          <span class="hint" data-i18n="s.manualHint">Für Clients, die oben fehlen, oder zum Eintragen auf einem anderen Weg.</span></div>
+      <nav class="line-tabs snip-tabs" id="hubTabs">
+        <button data-snip="code" class="active">Claude Code</button>
+        <button data-snip="desktop">Claude Desktop</button>
+        <button data-snip="codex">Codex</button>
+        <button data-snip="copilot">Copilot / VS Code</button>
+      </nav>
+      <div class="hubsnips">
+        <div data-snip-panel="code">
+          <div class="hubsnip-head"><span class="hint" data-i18n="s.terminal">im Terminal</span><button class="chip" data-copy="hubCode" data-i18n="s.copy">kopieren</button></div>
+          <pre id="hubCode"></pre>
+        </div>
+        <div data-snip-panel="desktop" hidden>
+          <div class="hubsnip-head"><span class="hint">claude_desktop_config.json → mcpServers</span><button class="chip" data-copy="hubDesktop" data-i18n="s.copy">kopieren</button></div>
+          <pre id="hubDesktop"></pre>
+        </div>
+        <div data-snip-panel="codex" hidden>
+          <div class="hubsnip-head"><span class="hint" data-i18n="s.terminal">im Terminal</span><button class="chip" data-copy="hubCodex" data-i18n="s.copy">kopieren</button></div>
+          <pre id="hubCodex"></pre>
+          <div class="hubsnip-head"><span class="hint" data-i18n="s.orCodexConfig">oder in ~/.codex/config.toml</span><button class="chip" data-copy="hubCodexToml" data-i18n="s.copy">kopieren</button></div>
+          <pre id="hubCodexToml"></pre>
+        </div>
+        <div data-snip-panel="copilot" hidden>
+          <div class="hubsnip-head"><span class="hint">~/.copilot/mcp-config.json → mcpServers</span><button class="chip" data-copy="hubCopilot" data-i18n="s.copy">kopieren</button></div>
+          <pre id="hubCopilot"></pre>
+        </div>
+      </div>
+        </div>
+      </div>
+      <div class="settings-group" data-sec-panel="server" hidden>
+        <div class="card">
+          <h2 data-i18n="s.secServer">Server</h2>
+          <label class="f"><span data-i18n="s.configFile"><b>Konfigurationsdatei</b></span><input name="configPath" form="settingsForm"></label>
+          <label class="check"><input type="checkbox" name="passEnvironment" form="settingsForm"> <span data-i18n="s.passEnv">Eigene Umgebungsvariablen des Hubs an lokal gestartete Server weitergeben</span></label>
+          <span class="hint check-hint" data-i18n="s.passEnvHint">An: Lokale Server erben alle Umgebungsvariablen des Hubs, etwa PATH für npx und uvx oder Tokens aus der Shell. Aus: Sie bekommen nur Grundvariablen wie PATH und HOME und das, was im Eintrag unter env steht.</span>
+          <label class="check"><input type="checkbox" name="reviewNewServers" form="settingsForm"> <span data-i18n="s.reviewNewServers">Tools neuer Server erst nach Freigabe anbieten</span></label>
+          <span class="hint check-hint" data-i18n="s.reviewNewServersHint">Neue und geänderte Tools bekannter Server hält der Hub immer zurück, bis sie freigegeben sind. An: Das gilt auch für alle Tools eines Servers, den der Hub zum ersten Mal startet. Aus: Dessen Tools gelten beim ersten Start als freigegeben.</span>
+          <div class="update-line"><button class="btn primary" form="settingsForm" data-i18n="s.save">Speichern</button><button type="button" class="btn" id="hubRestart" data-i18n="s.hubRestart">Hub neu starten</button></div>
+        </div>
+      </div>
+      <div class="settings-group" data-sec-panel="ui" hidden>
+        <div class="card">
+          <h2 data-i18n="s.secUi">Oberfläche</h2>
+          <label class="f"><span data-i18n="s.language"><b>Sprache</b></span>
+            <select name="language" form="settingsForm" aria-label="Sprache" data-i18n-aria="s.languageAria">
+              <option value="auto" data-i18n="s.languageAuto">Automatisch (Browser)</option>
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label class="f"><span data-i18n="s.theme"><b>Darstellung</b></span>
+            <select name="theme" form="settingsForm" aria-label="Darstellung" data-i18n-aria="s.themeAria">
+              <option value="auto" data-i18n="s.themeAuto">System</option>
+              <option value="light" data-i18n="s.themeLight">Hell</option>
+              <option value="dark" data-i18n="s.themeDark">Dunkel</option>
+            </select>
+          </label>
+          <fieldset class="f palettes"><legend data-i18n="s.palette"><b>Farbschema</b></legend>
+            <div class="palette-grid">
+              <label class="palette-opt" data-palette="default"><input type="radio" name="palette" value="default" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteDefault">Standard</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+              <label class="palette-opt" data-palette="slate"><input type="radio" name="palette" value="slate" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteSlate">Schiefer</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+              <label class="palette-opt" data-palette="graphite"><input type="radio" name="palette" value="graphite" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteGraphite">Graphit</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+              <label class="palette-opt" data-palette="lavender"><input type="radio" name="palette" value="lavender" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteLavender">Lavendel</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+              <label class="palette-opt" data-palette="coffee"><input type="radio" name="palette" value="coffee" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteCoffee">Kaffee</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+              <label class="palette-opt" data-palette="teal"><input type="radio" name="palette" value="teal" form="settingsForm">
+                <span class="pv">
+                  <span class="pv-name" data-i18n="s.paletteTeal">Petrol</span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
+                  <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<dialog id="editor">
+  <form method="dialog" id="editForm">
+    <div class="dhead" id="editTitle">Server</div>
+    <div class="dbody">
+      <label class="f"><span data-i18n="s.nameLabel"><b>Name</b> – Präfix der Tools im Hub (<code>name__tool</code>)</span><input name="name" required pattern="[^\/\s]+"></label>
+      <label class="f"><span data-i18n="s.purposeLabel"><b>Wofür</b> – kurze Beschreibung, nur für dich</span><input name="description" placeholder="z. B. Dashboards, Loki- und Prometheus-Abfragen" data-i18n-placeholder="s.purposePlaceholder"></label>
+      <div class="f"><label for="tagInput" data-i18n="s.tagsLabel"><b>Tags</b> – zum Filtern der Liste, Enter oder Komma fügt hinzu</label>
+        <div class="tag-input" id="tagBox"><input id="tagInput" list="tagSuggestions" autocomplete="off" placeholder="z. B. monitoring" data-i18n-placeholder="s.tagsPlaceholder"></div>
+        <datalist id="tagSuggestions"></datalist>
+      </div>
+      <label class="f"><span data-i18n="s.typeLabel"><b>Art</b></span>
+        <select name="transport" aria-label="Art" data-i18n-aria="s.type">
+          <option value="stdio" data-i18n="s.typeStdio">Lokaler Befehl (stdio)</option>
+          <option value="http" data-i18n="s.typeHttp">URL – Streamable HTTP</option>
+          <option value="sse" data-i18n="s.typeSse">URL – SSE (älteres Protokoll)</option>
+        </select>
+      </label>
+      <div class="fields" id="stdioFields">
+        <label class="f"><span data-i18n="s.commandLabel"><b>Befehl</b></span><input name="command" placeholder="npx" style="font-family:var(--mono)"></label>
+        <label class="f"><span data-i18n="s.argsLabel"><b>Argumente</b> – eins pro Zeile</span><textarea name="args" rows="4" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/Users/me/Documents"></textarea></label>
+        <label class="f"><span data-i18n="s.cwdLabel"><b>Arbeitsverzeichnis</b> – optional, sonst der Hub-Ordner</span><input name="cwd" placeholder="~/Projects/app" data-i18n-placeholder="s.cwdPlaceholder" style="font-family:var(--mono)"></label>
+        <span class="hint" data-i18n="s.commandTip">Tipp: eine komplette Befehlszeile ins Feld „Befehl“ einfügen – sie wird beim Speichern automatisch in Befehl und Argumente zerlegt.</span>
+        <div class="f">
+          <span style="font-size:12.5px;color:var(--muted)"><b style="color:var(--ink)" data-i18n="s.envLabel">Umgebungsvariablen</b></span>
+          <div class="env" id="envRows"></div>
+          <div><button type="button" class="btn" id="addEnv">+ Variable</button></div>
+        </div>
+      </div>
+      <div class="fields" id="urlFields" hidden>
+        <label class="f"><span><b>URL</b></span><span class="urlrow"><input name="url" inputmode="url" placeholder="https://example.com/mcp" style="font-family:var(--mono)"><button type="button" class="btn ghost lock" id="urlLock"></button></span></label>
+        <div class="f">
+          <span style="font-size:12.5px;color:var(--muted)" data-i18n="s.headersLabel"><b style="color:var(--ink)">Header</b> – z. B. Authorization: Bearer …</span>
+          <div class="env" id="headerRows"></div>
+          <div><button type="button" class="btn" id="addHeader">+ Header</button></div>
+        </div>
+        <details class="oauth-box" id="oauthBox">
+          <summary data-i18n="s.oauthSummary"><b>OAuth</b> <span>– nur nötig, wenn der Anbieter keine automatische Registrierung anbietet</span></summary>
+          <div class="oauth-fields">
+            <div class="f">
+              <span data-i18n="s.callbackLabel">Callback-URL – beim Anbieter in der OAuth-App eintragen</span>
+              <span class="urlrow"><code class="callback" id="oauthCallback"></code><button type="button" class="btn" id="oauthCopy" data-i18n="s.copyButton">Kopieren</button></span>
+            </div>
+            <div class="grid2">
+              <label class="f"><span data-i18n="s.clientId"><b>Client-ID</b></span><input name="oauthClientId" autocomplete="off" style="font-family:var(--mono)"></label>
+              <label class="f"><span data-i18n="s.clientSecret"><b>Client-Secret</b> – falls verlangt</span><span class="urlrow"><input name="oauthClientSecret" autocomplete="off" style="font-family:var(--mono)"><button type="button" class="btn ghost lock" id="oauthSecretLock"></button></span></label>
+            </div>
+            <label class="f"><span data-i18n="s.scopes"><b>Scopes</b> – durch Leerzeichen getrennt, leer = vom Anbieter vorgeschlagen</span><input name="oauthScopes" placeholder="z. B. repo read:user" data-i18n-placeholder="s.scopesPlaceholder" style="font-family:var(--mono)"></label>
+            <div class="grid2">
+              <label class="f"><span data-i18n="s.authUrl"><b>Autorisierungs-URL</b> – nur ohne Discovery</span><input name="oauthAuthorizationUrl" inputmode="url" placeholder="https://…/authorize" style="font-family:var(--mono)"></label>
+              <label class="f"><span data-i18n="s.tokenUrl"><b>Token-URL</b> – nur ohne Discovery</span><input name="oauthTokenUrl" inputmode="url" placeholder="https://…/token" style="font-family:var(--mono)"></label>
+            </div>
+          </div>
+        </details>
+      </div>
+      <span class="hint" data-i18n="s.secretsHint">Geheime Werte mit dem Schloss in den Schlüsselbund verschieben (macOS-Schlüsselbund, Secret Service unter Linux, Anmeldeinformationsverwaltung unter Windows). Im Eintrag steht dann nur noch <code>${keychain:…}</code>; <code>${op://Tresor/Eintrag/Feld}</code> für 1Password und <code>${env:NAME}</code> für Umgebungsvariablen gehen ebenso.</span>
+      <label class="check"><input type="checkbox" name="redactSecrets"> <span data-i18n="s.redactSecrets">Geheimnisse in Antworten schwärzen, bevor der Agent sie sieht</span></label>
+      <span class="hint check-hint" data-i18n="s.redactSecretsHint">Der Hub erkennt die Geheimnisse aus den Server-Einträgen und bekannte Formate wie GitHub-, AWS- oder API-Schlüssel. Im Protokoll stehen sie nie im Klartext. Aus: Die Antwort geht unverändert durch und der Aufruf wird markiert. An: Der Agent bekommt stattdessen [redacted:…].</span>
+      <label class="check"><input type="checkbox" name="enabled"> <span data-i18n="s.enabled">Aktiviert</span></label>
+      <p class="error" id="editError"></p>
+    </div>
+    <div class="dfoot">
+      <button type="button" class="btn" value="cancel" id="editCancel" data-i18n="s.cancel">Abbrechen</button>
+      <button class="btn primary" id="editSave" data-i18n="s.save">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importer">
+  <form method="dialog" id="importForm">
+    <div class="dhead" data-i18n="s.importTitle">Server importieren</div>
+    <div class="dbody">
+      <span class="hint" data-i18n="s.importHint">JSON, TOML oder <code>mcp add</code>-Befehle aus Claude, Codex, VS Code, Cursor &amp; Co. einfügen – das Format wird automatisch erkannt. Bestehende Einträge gleichen Namens werden überschrieben.</span>
+      <div class="imp-sources" id="importSources" hidden></div>
+      <textarea id="importText" rows="10" spellcheck="false" placeholder='{ "mcpServers": { "fetch": { "command": "uvx", "args": ["mcp-server-fetch"] } } }&#10;&#10;[mcp_servers.context7]&#10;command = "npx"&#10;args = ["-y", "@upstash/context7-mcp"]&#10;&#10;claude mcp add --transport http github https://api.githubcopilot.com/mcp/'></textarea>
+      <div class="import-preview" id="importPreview" hidden></div>
+      <label class="check" id="importMoveRow" hidden><input type="checkbox" id="importMove"> <span id="importMoveLabel"></span></label>
+      <p class="error" id="importError"></p>
+    </div>
+    <div class="dfoot">
+      <button type="button" class="btn" id="importCancel" data-i18n="s.cancel">Abbrechen</button>
+      <button class="btn primary" id="importSubmit" disabled data-i18n="s.importButton">Importieren</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="profilesDialog">
+  <div class="dhead" data-i18n="s.profiles">Profile</div>
+  <div class="dbody">
+    <span class="hint" data-i18n="s.profilesHint">Jedes Profil hat einen eigenen Endpunkt. Ein Client, der dort angebunden ist, sieht immer die Server und Tools dieses Profils – unabhängig davon, welches Profil oben aktiv ist. Server, die im Hub ausgeschaltet sind, startet der Hub dafür bei Bedarf und beendet sie nach 10 Minuten ohne Nutzung wieder. Die Auswahl rechts beschränkt den Endpunkt auf lesende Tools oder auf alle ohne destruktive; Tools ohne Angabe gelten dabei als destruktiv.</span>
+    <div class="prof-list" id="profileList"></div>
+  </div>
+  <div class="dfoot"><button type="button" class="btn" id="profilesClose" data-i18n="s.close">Schließen</button></div>
+</dialog>
+
+<dialog id="toolsDialog">
+  <form method="dialog" id="toolsForm">
+    <div class="dhead" id="toolsTitle">Tools</div>
+    <div class="dbody">
+      <span class="hint" data-i18n="s.toolsHint">Abgewählte Tools blendet der Hub aus und lehnt Aufrufe ab. Der Server selbst wird nicht neu gestartet. Verbundene Clients bekommen die neue Liste automatisch.</span>
+      <div class="tool-bar">
+        <input type="search" id="toolsFilter" placeholder="Tools filtern…" aria-label="Tools filtern" data-i18n-placeholder="s.filterTools" data-i18n-aria="s.filterToolsAria">
+        <div class="actions" id="toolsSel">
+          <button type="button" class="btn" id="toolsSelBtn" aria-haspopup="menu" aria-expanded="false"><span data-i18n="s.select">Auswählen</span> <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg></button>
+          <div class="menu" role="menu" id="toolsSelMenu" hidden>
+            <button type="button" role="menuitem" data-sel="all" data-i18n="s.allOn">Alle an</button>
+            <button type="button" role="menuitem" data-sel="none" data-i18n="s.allOff">Alle aus</button>
+            <hr>
+            <button type="button" role="menuitem" data-sel="read" data-i18n="s.onlyRead">Nur lesen</button>
+            <button type="button" role="menuitem" data-sel="write" data-i18n="s.onlyWrite">Nur schreiben</button>
+          </div>
+        </div>
+      </div>
+      <div class="tool-list" id="toolsList"></div>
+      <p class="error" id="toolsError"></p>
+    </div>
+    <div class="dfoot">
+      <span class="hint" id="toolsCount" style="margin-right:auto;align-self:center"></span>
+      <button type="button" class="btn" id="toolsCancel" data-i18n="s.cancel">Abbrechen</button>
+      <button class="btn primary" data-i18n="s.save">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="reviewDialog">
+  <form method="dialog" id="reviewForm">
+    <div class="dhead" id="reviewTitle" data-i18n="s.reviewTitle">Freigabe</div>
+    <div class="dbody">
+      <span class="hint" data-i18n="s.reviewHint">Diese Tools, Prompts, Ressourcen-Vorlagen, auffälligen Ressourcen oder Server-Anweisungen bietet der Server neu oder verändert an. Bis zur Freigabe blendet der Hub sie aus und lehnt Aufrufe ab; statt der Anweisungen nennt er nur die Tool-Namen. Vor allem die Texte prüfen, denn sie landen beim Agenten im Prompt.</span>
+      <div class="tool-list" id="reviewList"></div>
+    </div>
+    <div class="dfoot">
+      <button type="button" class="btn" id="reviewCancel" data-i18n="s.cancel">Abbrechen</button>
+      <button class="btn primary" data-i18n="s.approve">Ausgewählte freigeben</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" popover="manual"></div>
+
+<script src="/i18n.js"></script>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+applyStaticTranslations();
+let state = null;
+let hubStatus = {};
+let usage = {};
+let live = [];
+
+const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" });
+
+function ago(ts) {
+  const s = Math.round(Date.now() / 1000 - ts);
+  if (s < 60) return t("justNow");
+  for (const [size, unit] of [[86400 * 30, "month"], [86400, "day"], [3600, "hour"], [60, "minute"]]) {
+    const n = Math.floor(s / size);
+    if (n >= 1) return relative.format(-n, unit);
+  }
+}
+let editing = null;
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  let data = {};
+  try { data = await res.json(); }
+  catch { if (res.ok) throw new Error(res.statusText || "Invalid response"); }
+  if (!res.ok) throw new Error(fromBackend(data.error) || res.statusText);
+  return data;
+}
+
+function toast(msg, err = false) {
+  const box = $("#toast");
+  box.textContent = msg;
+  if (box.showPopover) {
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.showPopover();
+  }
+  box.className = "show" + (err ? " err" : "");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    box.className = "";
+    setTimeout(() => { if (!box.className && box.matches?.(":popover-open")) box.hidePopover(); }, 250);
+  }, err ? 4000 : 2400);
+}
+
+function splitCommand(line) {
+  const out = [];
+  let cur = "", quote = null, has = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = null;
+      else if (c === "\\" && quote === '"' && i + 1 < line.length) cur += line[++i];
+      else cur += c;
+    } else if (c === "'" || c === '"') { quote = c; has = true; }
+    else if (c === "\\" && i + 1 < line.length) { cur += line[++i]; has = true; }
+    else if (/\s/.test(c)) { if (cur || has) out.push(cur); cur = ""; has = false; }
+    else { cur += c; has = true; }
+  }
+  if (cur || has) out.push(cur);
+  return out;
+}
+
+function shellQuote(s) {
+  return /^[\w@%+=:,./-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'";
+}
+
+function servers() { return state.config.mcpServers; }
+
+function profileDirty() {
+  const { active, profiles } = state.profiles;
+  const saved = profiles[active]?.servers;
+  if (!saved) return false;
+  return Object.entries(saved).some(([name, want]) => {
+    const s = servers()[name];
+    if (!s) return false;
+    const tools = [...(s.disabledTools || [])].sort();
+    return (s.enabled !== false) !== want.enabled || JSON.stringify(tools) !== JSON.stringify(want.disabledTools);
+  });
+}
+
+function renderProfiles() {
+  const { active, profiles } = state.profiles;
+  const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b, LOCALE, { sensitivity: "base" }));
+  const current = active && profiles[active] ? active : "";
+  const dirty = profileDirty();
+  const label = $("#profileLabel");
+  label.textContent = current || t(names.length ? "noProfile" : "noProfileYet");
+  label.classList.toggle("none", !current);
+  $("#profileDot").hidden = !dirty;
+  const picker = $("#profilePicker");
+  picker.title = dirty ? t("profileDirty") : "";
+  picker.setAttribute("aria-label", t("profileAria", { name: label.textContent }) + (dirty ? t("profileAriaDirty") : ""));
+  $("#profileUpdate").hidden = !current;
+  $("#profileUpdate").textContent = t("profileUpdate", { name: current });
+  if (profileListbox.isOpen()) profileListbox.render();
+  $("#profileManage").hidden = !names.length;
+  $("#profileManage").previousElementSibling.hidden = !names.length;
+  if ($("#profilesDialog").open) renderProfileList();
+}
+
+async function profileAction(action, name, message, extra = {}) {
+  try {
+    state = await api("POST", "/api/profiles", { action, name, ...extra });
+    render();
+    if (message) toast(message);
+  } catch (e) {
+    toast(e.message, true);
+    renderProfiles();
+  }
+}
+
+const CHECK_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>`;
+const CHEVRON_ICON = `<svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>`;
+const listboxes = new Set();
+let listboxSeq = 0;
+
+function closeListboxes() {
+  for (const listbox of listboxes) listbox.close();
+}
+
+function createListbox({ trigger, items, value, choose, search = false, align = "left" }) {
+  const id = `lb${++listboxSeq}`;
+  const pop = el("div", { className: "lb-pop" + (align === "right" ? " right" : ""), hidden: true });
+  const list = el("div", { className: "lb-options", id: `${id}-list`, tabIndex: -1 });
+  list.setAttribute("role", "listbox");
+  const filter = search ? el("input", { type: "search", className: "lb-filter", placeholder: t("search") }) : null;
+  if (filter) {
+    for (const [k, v] of Object.entries({ role: "combobox", "aria-controls": list.id, "aria-expanded": "true", "aria-autocomplete": "list", "aria-label": t("searchAria") })) filter.setAttribute(k, v);
+    pop.append(filter);
+  }
+  pop.append(list);
+  trigger.after(pop);
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  const keyTarget = filter || list;
+  let shown = [];
+  let index = 0;
+
+  function render() {
+    const q = filter ? filter.value.trim().toLowerCase() : "";
+    shown = items().filter(item => !q || (item.value && item.label.toLowerCase().includes(q)));
+    index = Math.min(index, Math.max(shown.length - 1, 0));
+    const current = value();
+    list.replaceChildren(...shown.map((item, i) => {
+      const option = el("button", { type: "button", className: "opt" + (item.value ? "" : " none"), id: `${id}-${i}`, tabIndex: -1, title: item.title || "" });
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(item.value === current));
+      option.append(el("span", { textContent: item.label }));
+      option.insertAdjacentHTML("beforeend", item.value === current ? CHECK_ICON : "<i></i>");
+      option.onmouseenter = () => { index = i; highlight(); };
+      option.onclick = () => pick(item.value);
+      return option;
+    }));
+    if (!shown.length) list.append(el("div", { className: "lb-empty", textContent: t("noHits") }));
+    highlight();
+  }
+
+  function highlight() {
+    list.querySelectorAll(".opt").forEach((node, i) => node.classList.toggle("hi", i === index));
+    const hi = document.getElementById(`${id}-${index}`);
+    keyTarget.setAttribute("aria-activedescendant", hi ? hi.id : "");
+    hi?.scrollIntoView({ block: "nearest" });
+  }
+
+  function open() {
+    closeMenus();
+    if (filter) filter.value = "";
+    index = 0;
+    pop.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    render();
+    index = Math.max(shown.findIndex(item => item.value === value()), 0);
+    highlight();
+    keyTarget.focus();
+  }
+
+  function close(focus = false) {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    if (focus) trigger.focus();
+  }
+
+  function pick(next) {
+    close(true);
+    choose(next);
+  }
+
+  trigger.addEventListener("click", e => {
+    e.stopPropagation();
+    pop.hidden ? open() : close();
+  });
+  trigger.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      open();
+    }
+  });
+  pop.addEventListener("click", e => e.stopPropagation());
+  filter?.addEventListener("input", () => { index = 0; render(); });
+  pop.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!shown.length) return;
+      index = (index + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+      highlight();
+    } else if (e.key === "Enter" || (e.key === " " && !filter)) {
+      e.preventDefault();
+      if (shown[index]) pick(shown[index].value);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === "Tab") {
+      close();
+    }
+  });
+
+  const listbox = { open, close, render, isOpen: () => !pop.hidden };
+  listboxes.add(listbox);
+  return listbox;
+}
+
+const nativeSelectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+
+function enhanceSelect(select, { search = false, bare = false, align = "left" } = {}) {
+  const wrap = el("div", { className: "lb" + (bare ? " bare" : "") });
+  select.replaceWith?.(wrap);
+  select.hidden = true;
+  select.tabIndex = -1;
+  const label = el("span", { className: "lb-label" });
+  const trigger = el("button", { type: "button", className: "lb-trigger" }, label);
+  trigger.insertAdjacentHTML("beforeend", CHEVRON_ICON);
+  wrap.append(select, trigger);
+  const name = select.getAttribute("aria-label") || select.name || t("selection");
+  const update = () => {
+    label.textContent = select.selectedOptions[0]?.textContent || "";
+    label.classList.toggle("none", !select.value);
+    trigger.setAttribute("aria-label", `${name}: ${label.textContent}`);
+  };
+  Object.defineProperty(select, "value", {
+    configurable: true,
+    get() { return nativeSelectValue.get.call(this); },
+    set(v) { nativeSelectValue.set.call(this, v); update(); },
+  });
+  new MutationObserver(update).observe(select, { childList: true, subtree: true, attributes: true });
+  select.addEventListener("change", update);
+  createListbox({
+    trigger, search, align,
+    items: () => [...select.options].map(o => ({ value: o.value, label: o.textContent })),
+    value: () => select.value,
+    choose: next => {
+      if (next === select.value) return;
+      select.value = next;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  });
+  update();
+  return wrap;
+}
+
+document.addEventListener("click", closeListboxes);
+enhanceSelect($("#callServer"), { search: true });
+enhanceSelect($("#callClient"), { search: true });
+enhanceSelect($("#inspServer"), { search: true });
+enhanceSelect($("#editForm").transport);
+enhanceSelect($("#settingsForm").language);
+enhanceSelect($("#settingsForm").theme);
+
+function profileItems() {
+  const names = Object.keys(state.profiles.profiles).sort((a, b) => a.localeCompare(b, LOCALE, { sensitivity: "base" }));
+  return [{ value: "", label: t(names.length ? "noProfile" : "noProfileYet"), title: t("noProfileTitle") },
+    ...names.map(n => ({ value: n, label: n }))];
+}
+
+function chooseProfile(name) {
+  const current = state.profiles.profiles[state.profiles.active] ? state.profiles.active : "";
+  if (name && name === current && !profileDirty()) return;
+  if (profileDirty() && !confirm(t("confirmDiscard", { name: state.profiles.active }))) return;
+  if (!name) return profileAction("clear", null, t("profileCleared"));
+  profileAction("apply", name, t("profileActive", { name }));
+}
+
+const profileListbox = createListbox({
+  trigger: $("#profilePicker"),
+  search: true,
+  items: profileItems,
+  value: () => (state.profiles.profiles[state.profiles.active] ? state.profiles.active : ""),
+  choose: chooseProfile,
+});
+
+$("#profileMenuBtn").onclick = e => {
+  e.stopPropagation();
+  const menu = $("#profileMenu");
+  closeMenus(menu);
+  menu.hidden = !menu.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!menu.hidden));
+};
+$("#profileSave").onclick = () => {
+  const name = prompt(t("profileNamePrompt"), "")?.trim();
+  if (!name) return;
+  if (state.profiles.profiles[name] && !confirm(t("profileExists", { name }))) return;
+  profileAction("save", name, t("profileSaved", { name }));
+};
+$("#profileUpdate").onclick = () => profileAction("save", state.profiles.active, t("profileUpdated", { name: state.profiles.active }));
+const profileUrl = name => `http://127.0.0.1:${location.port}/p/${encodeURIComponent(name)}/mcp`;
+
+function renderProfileList() {
+  const { active, profiles } = state.profiles;
+  const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b, LOCALE, { sensitivity: "base" }));
+  const list = $("#profileList");
+  list.replaceChildren();
+  if (!names.length) return list.append(el("div", { className: "empty", textContent: t("noProfiles") }));
+  for (const name of names) {
+    const saved = Object.values(profiles[name].servers);
+    const on = saved.filter(x => x.enabled).length;
+    const off = saved.filter(x => x.enabled).reduce((n, x) => n + x.disabledTools.length, 0);
+    const url = profileUrl(name);
+    const copyUrl = () => navigator.clipboard.writeText(url).then(() => toast(t("urlCopied")), err => toast(err.message, true));
+    const row = el("div", { className: "prof" },
+      el("div", { className: "prof-main" },
+        el("div", {}, el("b", { textContent: name }), name === active ? el("span", { className: "chip ok", textContent: t("active"), style: "margin-left:8px;cursor:default" }) : null),
+        el("small", { textContent: t("profileSummary", { on, total: saved.length }) + (off ? ` · ${t("toolsDisabled", { n: off })}` : "") }),
+        el("button", { type: "button", className: "prof-url", title: t("copyUrl"), onclick: copyUrl }, el("code", { textContent: url }))));
+    const access = el("select", { ariaLabel: t("accessAria", { name }),
+      onchange: e => profileAction("access", name, t("accessSaved", { name }), { access: e.target.value }) },
+      ...["all", "write", "read"].map(level => el("option", { value: level, textContent: t(`access_${level}`) })));
+    access.value = profiles[name].access || "all";
+    const actions = el("div", { className: "actions" }, enhanceSelect(access, { bare: true, align: "right" }));
+    actions.insertAdjacentHTML("beforeend", `
+      <button type="button" class="btn ghost dots" aria-label="${t("profileMenu")}" aria-haspopup="menu" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
+      </button>
+      <div class="menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-act="copy">${t("copyUrl")}</button>
+        <button type="button" role="menuitem" data-act="apply">${t("activate")}</button>
+        <button type="button" role="menuitem" data-act="rename">${t("rename")}</button>
+        <hr>
+        <button type="button" role="menuitem" class="danger" data-act="delete">${t("delete")}</button>
+      </div>`);
+    row.append(actions);
+    $("[data-act=apply]", row).hidden = name === active;
+    $(".dots", row).onclick = e => {
+      e.stopPropagation();
+      toggleMenu(row);
+      const menu = $(".menu", row);
+      menu.classList.remove("up");
+      menu.classList.toggle("up", !menu.hidden && menu.getBoundingClientRect().bottom > window.innerHeight - 8);
+    };
+    $("[data-act=copy]", row).onclick = copyUrl;
+    $("[data-act=apply]", row).onclick = () => { $("#profilesDialog").close(); chooseProfile(name); };
+    $("[data-act=rename]", row).onclick = () => {
+      const next = prompt(t("newNamePrompt"), name)?.trim();
+      if (next && next !== name) profileAction("rename", name, t("profileRenamed", { name: next }), { newName: next });
+    };
+    $("[data-act=delete]", row).onclick = () => {
+      if (confirm(t("confirmDeleteProfile", { name }))) profileAction("delete", name, t("profileDeleted", { name }));
+    };
+    list.append(row);
+  }
+}
+
+$("#profileManage").onclick = () => { renderProfileList(); $("#profilesDialog").showModal(); };
+$("#profilesClose").onclick = () => $("#profilesDialog").close();
+
+function render() {
+  renderHubStatus();
+  renderProfiles();
+  $("#cfgPath").textContent = state.configPath;
+  const reveal = { darwin: "revealFinder", win32: "revealExplorer", linux: "revealFolder" }[state.platform];
+  $("#revealBtn").hidden = !reveal;
+  if (reveal) $("#revealBtn").textContent = t(reveal);
+  $("#version").textContent = state.version ? `v${state.version}` : "";
+  $("#restartChip").hidden = !!state.version;
+  $("#restartChip").title = t("restartNeededTitle");
+  const hubUrl = `http://127.0.0.1:${location.port}/mcp${$("#hubCompact").checked ? "/compact" : ""}`;
+  $("#hubUrl").textContent = hubUrl;
+  renderCompactHint();
+  renderIntegrations();
+  $("#hubCode").textContent = `claude mcp add --scope user --transport http mcp-hub ${hubUrl}`;
+  $("#hubCodex").textContent = `codex mcp add mcp-hub --url ${hubUrl}`;
+  $("#hubCodexToml").textContent = `[mcp_servers.mcp-hub]\nurl = "${hubUrl}"`;
+  $("#hubCopilot").textContent = JSON.stringify({ mcpServers: { "mcp-hub": { type: "http", url: hubUrl, tools: ["*"] } } }, null, 2);
+  $("#hubDesktop").textContent = JSON.stringify({ mcpServers: { "mcp-hub": { command: state.bridge.python, args: [state.bridge.script, hubUrl] } } }, null, 2);
+  renderList();
+  fillInspServers();
+}
+
+function renderHubStatus(reachable = true) {
+  const entries = Object.values(hubStatus).filter(h => !h.onDemand);
+  const running = entries.filter(h => h.state === "running");
+  const failed = entries.filter(h => h.state === "error").length;
+  const auth = entries.filter(h => h.state === "auth").length;
+  const starting = entries.length - running.length - failed - auth;
+  const tools = running.reduce((sum, h) => sum + h.tools, 0);
+  const dot = !reachable || (entries.length && !running.length) ? "bad" : failed || starting || auth ? "warn" : "ok";
+  $("#dot").className = `dot ${dot}`;
+  $("#statusText").textContent = !reachable ? t("hubUnreachable")
+    : !entries.length ? t("noActiveServers")
+    : t("statusSummary", { servers: running.length, tools }) + (failed ? ` · ${t("withErrors", { n: failed })}` : "") + (starting ? ` · ${t("startingN", { n: starting })}` : "") + (auth ? ` · ${t("awaitingAuth", { n: auth })}` : "")
+      + (live.length ? ` · ${t("clientsN", { n: live.length })}` : "");
+  const names = live.map(c => c.split(" · ").map((part, i) => i ? part : clientName(part)).join(" · "));
+  $("#statusText").title = reachable && live.length ? `${t("liveTitle")}\n${names.join("\n")}` : "";
+}
+
+const tagFilter = new Set();
+const tagKey = tag => tag.toLocaleLowerCase(LOCALE);
+
+function allTags() {
+  const tags = new Map();
+  for (const s of Object.values(servers())) for (const tag of s.tags || []) {
+    const entry = tags.get(tagKey(tag)) || { tag, count: 0 };
+    entry.count++;
+    tags.set(tagKey(tag), entry);
+  }
+  return [...tags.values()].sort((a, b) => a.tag.localeCompare(b.tag, LOCALE, { sensitivity: "base" }));
+}
+
+function toggleTagFilter(tag) {
+  const key = tagKey(tag);
+  tagFilter[tagFilter.has(key) ? "delete" : "add"](key);
+  renderList();
+}
+
+function renderTagFilter() {
+  const tags = allTags();
+  for (const key of [...tagFilter]) if (!tags.some(t => tagKey(t.tag) === key)) tagFilter.delete(key);
+  const bar = $("#tagFilter");
+  bar.hidden = !tags.length;
+  bar.replaceChildren(...tags.map(({ tag, count }) => el("button", {
+    type: "button", className: "tag-chip", ariaPressed: String(tagFilter.has(tagKey(tag))),
+    onclick: () => toggleTagFilter(tag),
+  }, tag, el("span", { textContent: count }))));
+  if (tagFilter.size) bar.append(el("button", { type: "button", className: "tag-clear", textContent: t("tagFilterClear"), onclick: () => { tagFilter.clear(); renderList(); } }));
+}
+
+function renderList() {
+  renderTagFilter();
+  const q = $("#filter").value.trim().toLowerCase();
+  const entries = Object.entries(servers()).filter(([n, s]) =>
+    (!q || n.toLowerCase().includes(q) || [s.description, s.command, ...(s.args || []), ...(s.tags || [])].join(" ").toLowerCase().includes(q))
+    && (!tagFilter.size || (s.tags || []).some(tag => tagFilter.has(tagKey(tag)))));
+  const sort = $("#sort").value;
+  const dir = sortDir === "asc" ? 1 : -1;
+  const byName = ([a], [b]) => a.localeCompare(b, LOCALE, { sensitivity: "base" });
+  if (sort === "name") entries.sort((x, y) => dir * byName(x, y));
+  if (sort === "recent") entries.sort((x, y) => dir * ((usage[x[0]]?.last || 0) - (usage[y[0]]?.last || 0)) || byName(x, y));
+  if (sort === "config" && dir < 0) entries.reverse();
+  const list = $("#list");
+  const active = list.contains(document.activeElement) ? document.activeElement : null;
+  const focus = active && { name: active.closest(".row")?.dataset.name, control: active.matches("input") ? "input" : active.matches(".dots") ? ".dots" : null };
+  list.replaceChildren();
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty">${t(q ? "noMatches" : "noServers")}</div>`;
+    return;
+  }
+  for (const [name, s] of entries) {
+    const on = s.enabled !== false;
+    const row = document.createElement("div");
+    row.className = "row" + (on ? "" : " off");
+    row.dataset.name = name;
+    row.innerHTML = `
+      <label class="switch" title="${t(on ? "disable" : "enable")}"><input type="checkbox" ${on ? "checked" : ""}><span></span></label>
+      <div style="min-width:0">
+        <div class="name"></div>
+        <div class="purpose"></div>
+        <div class="cmd"></div>
+        <div class="meta"></div>
+      </div>
+      <div class="actions">
+        <button class="btn ghost dots" aria-label="${t("options")}" aria-haspopup="menu" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
+        </button>
+        <div class="menu" role="menu" hidden>
+          <button role="menuitem" data-act="inspect">${t("inspect")}</button>
+          <button role="menuitem" data-act="login">${t("signInMenu")}</button>
+          <button role="menuitem" data-act="logout">${t("signOut")}</button>
+          <button role="menuitem" data-act="tools">${t("chooseTools")}</button>
+          <button role="menuitem" data-act="edit">${t("edit")}</button>
+          <button role="menuitem" data-act="dup">${t("duplicate")}</button>
+          <hr>
+          <button role="menuitem" class="danger" data-act="del">${t("delete")}</button>
+        </div>
+      </div>`;
+    $(".name", row).textContent = name;
+    for (const tag of s.tags || []) {
+      $(".name", row).append(el("button", {
+        type: "button", className: "tag-chip small", textContent: tag, ariaPressed: String(tagFilter.has(tagKey(tag))),
+        title: t("tagFilterBy", { tag }), onclick: () => toggleTagFilter(tag),
+      }));
+    }
+    const purpose = $(".purpose", row);
+    if (s.description) purpose.textContent = s.description;
+    else if (hubStatus[name]?.summary) {
+      purpose.textContent = hubStatus[name].summary;
+      purpose.classList.add("auto");
+      purpose.title = t("autoPurpose");
+    } else purpose.remove();
+    const kind = transportOf(s);
+    $(".cmd", row).textContent = kind === "stdio" ? [s.command, ...(s.args || [])].map(shellQuote).join(" ") : `${kind.toUpperCase()} · ${s.url}`;
+    const meta = $(".meta", row);
+    const h = hubStatus[name];
+    if (!on && h?.onDemand) {
+      meta.append(el("span", { className: "chip ok", textContent: t("hubOnDemand", { n: h.tools }), title: t("hubOnDemandTitle"), style: "cursor:default" }));
+    } else if (on && h?.state === "auth") {
+      meta.append(el("button", { className: "chip warn", textContent: t("signInRequired"), title: t("signInTitle"), onclick: () => startOAuth(name) }));
+    } else if (on && h) {
+      const retrying = h.state === "error" && h.retryAt;
+      const text = h.state === "running" ? t("hubTools", { n: h.tools }) + (h.prompts ? `, ${h.prompts} Prompts` : "") + (h.resources ? `, ${h.resources} Resources` : "")
+        : t(retrying ? "hubRetrying" : h.state === "error" ? (h.gaveUp ? "hubGaveUp" : "hubError") : "hubStarting");
+      meta.append(el("span", { className: "chip " + (retrying ? "wait" : { running: "ok", error: "bad" }[h.state] || "wait"), textContent: text, title: fromBackend(h.error) || "", style: "cursor:default" }));
+      if (h.state === "running" && h.restarts) {
+        meta.append(el("span", { className: "chip warn", textContent: t("hubRestarted", { n: h.restarts }), title: fromBackend(h.lastError) || "", style: "cursor:default" }));
+      }
+      if (h.state === "running" && h.held) {
+        meta.append(el("button", {
+          className: "chip " + (h.flagged ? "bad" : "warn"),
+          textContent: t("held", { n: h.held }) + (h.flagged ? ` · ${t("flagged", { n: h.flagged })}` : ""),
+          title: t(h.flagged ? "flaggedTitle" : "heldTitle"), onclick: () => openReview(name),
+        }));
+      }
+      if (h.state === "error" && h.gaveUp) {
+        meta.append(el("button", { className: "chip", textContent: t("hubRetry"), onclick: () => api("POST", "/api/hub/restart", { name }).then(() => toast(t("hubRetryStarted", { name }))).catch(err => toast(err.message, true)) }));
+      }
+    }
+    const hidden = s.disabledTools || [];
+    const hiddenCount = h?.state === "running" ? h.toolsTotal - h.tools - (h.heldTools || 0) : hidden.length;
+    if (hiddenCount > 0) {
+      const canOpen = on && h?.state === "running";
+      meta.append(el("button", {
+        className: "chip warn",
+        textContent: t("toolsDisabled", { n: hiddenCount }),
+        title: hidden.join("\n") + (canOpen ? `\n\n${t("clickToEdit")}` : ""),
+        style: canOpen ? "" : "cursor:default",
+        onclick: canOpen ? () => openTools(name) : null,
+      }));
+    }
+    const u = usage[name];
+    meta.append(el("span", {
+      className: "chip", style: "cursor:default",
+      textContent: u ? t("usedTimes", { n: u.count, ago: ago(u.last) }) : t("neverUsed"),
+      title: u ? t("lastUsed", { date: new Date(u.last * 1000).toLocaleString(LOCALE) }) : "",
+    }));
+    const envCount = Object.keys(s.env || {}).length;
+    if (envCount) meta.append(Object.assign(document.createElement("span"), { className: "chip", textContent: `${envCount} env`, style: "cursor:default" }));
+    if (h?.oauth?.signedIn) {
+      const until = h.oauth.expiresAt ? t("tokenValid", { date: new Date(h.oauth.expiresAt * 1000).toLocaleString(LOCALE) }) : "";
+      meta.append(el("span", { className: "chip", textContent: "OAuth", title: t("signedIn") + until, style: "cursor:default" }));
+    }
+    const headerCount = Object.keys(s.headers || {}).length;
+    if (headerCount) meta.append(el("span", { className: "chip", textContent: t("headerCount", { n: headerCount }), style: "cursor:default" }));
+    $("input", row).setAttribute("aria-label", `${name}: ${t(on ? "disable" : "enable")}`);
+    $(".dots", row).setAttribute("aria-label", `${name}: ${t("options")}`);
+    $("input", row).onchange = e => saveServers(current => ({ ...current, [name]: { ...current[name], enabled: e.target.checked } }));
+    $(".dots", row).onclick = e => { e.stopPropagation(); toggleMenu(row); };
+    $("[data-act=inspect]", row).onclick =() => { showTab("inspector"); $("#inspServer").value = name; inspConnect(); };
+    $("[data-act=tools]", row).hidden = !(on && h?.state === "running" && h.toolsTotal);
+    $("[data-act=login]", row).hidden = !(on && h?.state === "auth");
+    $("[data-act=logout]", row).hidden = !(s.url && h?.oauth?.signedIn);
+    $("[data-act=login]", row).onclick = () => startOAuth(name);
+    $("[data-act=logout]", row).onclick = async () => {
+      if (!confirm(t("confirmSignOut", { name }))) return;
+      try { await api("POST", "/api/oauth/logout", { name }); toast(t("signedOutToast", { name })); }
+      catch (e) { toast(e.message, true); }
+    };
+    $("[data-act=tools]", row).onclick = () => openTools(name);
+    $("[data-act=edit]", row).onclick = () => openEditor(name);
+    $("[data-act=dup]", row).onclick = () => openEditor(name, true);
+    $("[data-act=del]", row).onclick = () => {
+      if (!confirm(t("confirmDeleteServer", { name }))) return;
+      saveServers(current => {
+        const next = { ...current };
+        delete next[name];
+        return next;
+      });
+    };
+    list.append(row);
+  }
+  if (focus?.control) [...list.children].find(r => r.dataset.name === focus.name)?.querySelector(focus.control)?.focus();
+}
+
+async function startOAuth(name) {
+  const popup = window.open("about:blank", "mcp-hub-oauth", "width=520,height=720");
+  try {
+    const { url } = await api("POST", "/api/oauth/start", { name });
+    if (!["https:", "http:"].includes(new URL(url).protocol)) throw new Error(t("oauthBadUrl"));
+    if (popup) popup.location = url; else location.href = url;
+  } catch (e) {
+    popup?.close();
+    toast(e.message, true);
+  }
+}
+
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || e.data?.type !== "mcp-hub-oauth") return;
+  if (e.data.error) toast(t("signInFailed", { error: fromBackend(e.data.error) }), true);
+  else toast(t("signedInToast", { name: e.data.server }));
+});
+
+function closeMenus(except) {
+  closeListboxes();
+  for (const m of document.querySelectorAll(".menu:not([hidden])")) {
+    if (m === except) continue;
+    m.hidden = true;
+    m.previousElementSibling.setAttribute("aria-expanded", "false");
+  }
+}
+
+function toggleMenu(row) {
+  const menu = $(".menu", row);
+  closeMenus(menu);
+  menu.hidden = !menu.hidden;
+  $(".dots", row).setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) menu.firstElementChild.focus();
+}
+
+document.addEventListener("click", () => closeMenus());
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const open = document.querySelector(".menu:not([hidden])");
+  closeMenus();
+  open?.previousElementSibling?.focus();
+});
+
+let saveQueue = Promise.resolve();
+let saveGeneration = 0;
+
+function saveServers(next) {
+  const run = async () => {
+    saveGeneration++;
+    try {
+      state = await api("PUT", "/api/servers", { mcpServers: typeof next === "function" ? next(servers()) : next });
+      render();
+      toast(t("saved"));
+      return true;
+    } catch (e) {
+      toast(e.message, true);
+      return false;
+    }
+  };
+  const result = saveQueue.then(run);
+  saveQueue = result.catch(() => {});
+  return result;
+}
+
+function transportOf(entry) {
+  const type = (entry.type || "").toLowerCase();
+  if (type === "sse") return "sse";
+  if (["http", "streamable-http", "streamablehttp"].includes(type) || (entry.url && !entry.command)) return "http";
+  return "stdio";
+}
+
+const LOCK_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
+
+function lockButton(button, input, keyOf) {
+  button.innerHTML = LOCK_ICON;
+  button.title = t("moveToKeychain");
+  button.setAttribute("aria-label", button.title);
+  const update = () => { button.hidden = !input.value || /\$\{(keychain:|op:\/\/)/.test(input.value); };
+  input.addEventListener("input", update);
+  update();
+  button.onclick = async () => {
+    const server = $("#editForm").name.value.trim();
+    const key = keyOf();
+    if (!server || !key) return toast(t("fillNameKey"), true);
+    try {
+      const { ref } = await api("POST", "/api/secrets", { name: `${server}/${key}`.replace(/[^A-Za-z0-9._\/-]/g, "_"), value: input.value });
+      input.value = ref;
+      update();
+      toast(t("inKeychain"));
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  return update;
+}
+
+function kvRow(container, k = "", v = "", keyLabel = "NAME") {
+  const row = document.createElement("div");
+  row.className = "envrow";
+  row.innerHTML = `<input class="k"><input placeholder="${t("value")}" class="v"><button type="button" class="btn ghost lock"></button><button type="button" class="btn ghost del">✕</button>`;
+  $(".k", row).placeholder = keyLabel;
+  $(".k", row).value = k;
+  $(".v", row).value = v;
+  lockButton($(".lock", row), $(".v", row), () => $(".k", row).value.trim());
+  $(".del", row).onclick = () => row.remove();
+  container.append(row);
+}
+const envRow = (k, v) => kvRow($("#envRows"), k, v);
+const headerRow = (k, v) => kvRow($("#headerRows"), k, v, "Header");
+
+function readKv(container) {
+  const out = {};
+  for (const row of container.children) {
+    const k = $(".k", row).value.trim();
+    if (k) out[k] = $(".v", row).value;
+  }
+  return out;
+}
+
+function showTransportFields() {
+  const kind = $("#editForm").transport.value;
+  $("#stdioFields").hidden = kind !== "stdio";
+  $("#urlFields").hidden = kind === "stdio";
+  $("#editForm").command.required = kind === "stdio";
+  $("#editForm").url.required = kind !== "stdio";
+}
+$("#editForm").transport.onchange = showTransportFields;
+const updateUrlLock = lockButton($("#urlLock"), $("#editForm").url, () => "url");
+const updateSecretLock = lockButton($("#oauthSecretLock"), $("#editForm").oauthClientSecret, () => "oauth-client-secret");
+const OAUTH_FIELDS = { oauthClientId: "clientId", oauthClientSecret: "clientSecret", oauthScopes: "scopes", oauthAuthorizationUrl: "authorizationUrl", oauthTokenUrl: "tokenUrl" };
+const callbackUrl = () => `http://127.0.0.1:${location.port}/oauth/callback`;
+$("#oauthCopy").onclick = () => navigator.clipboard.writeText(callbackUrl()).then(() => toast(t("callbackCopied")), err => toast(err.message, true));
+
+function openEditor(name, duplicate = false) {
+  const f = $("#editForm");
+  const s = name ? servers()[name] : { command: "", args: [], env: {}, enabled: true };
+  editing = duplicate ? null : name;
+  $("#editTitle").textContent = duplicate ? t("duplicateTitle", { name }) : name ? t("editTitle", { name }) : t("newServer");
+  f.name.value = duplicate ? `${name}${t("copySuffix")}` : name || "";
+  f.description.value = s.description || "";
+  editTags = [...(s.tags || [])];
+  $("#tagInput").value = "";
+  renderEditTags();
+  f.transport.value = transportOf(s);
+  f.command.value = s.command || "";
+  f.args.value = (s.args || []).join("\n");
+  f.cwd.value = s.cwd || "";
+  f.url.value = s.url || "";
+  updateUrlLock();
+  f.enabled.checked = s.enabled !== false;
+  f.redactSecrets.checked = !!s.redactSecrets;
+  $("#envRows").replaceChildren();
+  Object.entries(s.env || {}).forEach(([k, v]) => envRow(k, v));
+  $("#headerRows").replaceChildren();
+  Object.entries(s.headers || {}).forEach(([k, v]) => headerRow(k, v));
+  for (const [field, key] of Object.entries(OAUTH_FIELDS)) f[field].value = (s.oauth || {})[key] || "";
+  updateSecretLock();
+  $("#oauthCallback").textContent = callbackUrl();
+  $("#oauthBox").open = Boolean(s.oauth && Object.keys(s.oauth).length);
+  showTransportFields();
+  $("#editError").textContent = "";
+  $("#editor").showModal();
+  f.name.focus();
+}
+
+$("#editForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  const name = f.name.value.trim();
+  if (name !== editing && servers()[name]) return ($("#editError").textContent = t("serverExists", { name }));
+  const prev = editing ? servers()[editing] : {};
+  const kind = f.transport.value;
+  const entry = { ...prev, enabled: f.enabled.checked };
+  if (f.redactSecrets.checked) entry.redactSecrets = true; else delete entry.redactSecrets;
+  for (const key of ["type", "url", "headers", "command", "args", "env", "cwd", "oauth"]) delete entry[key];
+  if (kind === "stdio") {
+    let command = f.command.value.trim();
+    let args = f.args.value.split("\n").map(a => a.trim()).filter(Boolean);
+    if (/\s/.test(command) && !args.length) [command, ...args] = splitCommand(command);
+    const env = readKv($("#envRows"));
+    Object.assign(entry, { command, args }, Object.keys(env).length ? { env } : {}, f.cwd.value.trim() ? { cwd: f.cwd.value.trim() } : {});
+  } else {
+    const headers = readKv($("#headerRows"));
+    Object.assign(entry, { type: kind, url: f.url.value.trim() }, Object.keys(headers).length ? { headers } : {});
+    const settings = Object.fromEntries(Object.entries(OAUTH_FIELDS).map(([field, key]) => [key, f[field].value.trim()]).filter(([, v]) => v));
+    if (Object.keys(settings).length) entry.oauth = settings;
+  }
+  const description = f.description.value.trim();
+  if (description) entry.description = description; else delete entry.description;
+  addEditTag($("#tagInput").value);
+  if (editTags.length) entry.tags = editTags; else delete entry.tags;
+  const next = {};
+  for (const [n, s] of Object.entries(servers())) next[n === editing ? name : n] = n === editing ? entry : s;
+  if (!editing) next[name] = entry;
+  if (await saveServers(next)) $("#editor").close();
+};
+$("#editCancel").onclick = () => $("#editor").close();
+
+let editTags = [];
+
+function renderEditTags() {
+  const box = $("#tagBox");
+  box.querySelectorAll(".tag-chip").forEach(chip => chip.remove());
+  for (const tag of editTags) {
+    box.insertBefore(el("span", { className: "tag-chip" }, tag, el("button", {
+      type: "button", textContent: "×", ariaLabel: t("tagRemove", { tag }),
+      onclick: () => { editTags = editTags.filter(other => other !== tag); renderEditTags(); $("#tagInput").focus(); },
+    })), $("#tagInput"));
+  }
+  const taken = new Set(editTags.map(tagKey));
+  $("#tagSuggestions").replaceChildren(...allTags().filter(({ tag }) => !taken.has(tagKey(tag))).map(({ tag }) => el("option", { value: tag })));
+}
+
+function addEditTag(text) {
+  for (const raw of text.split(",")) {
+    const tag = raw.trim();
+    if (tag && !editTags.some(other => tagKey(other) === tagKey(tag))) editTags.push(allTags().find(known => tagKey(known.tag) === tagKey(tag))?.tag || tag);
+  }
+  $("#tagInput").value = "";
+  renderEditTags();
+}
+
+$("#tagInput").onkeydown = e => {
+  if ((e.key === "Enter" || e.key === ",") && e.target.value.trim()) {
+    e.preventDefault();
+    addEditTag(e.target.value);
+  } else if (e.key === "Enter") e.preventDefault();
+  else if (e.key === "Backspace" && !e.target.value && editTags.length) {
+    editTags.pop();
+    renderEditTags();
+  }
+};
+$("#tagInput").oninput = e => { if (e.target.value.includes(",")) addEditTag(e.target.value); };
+$("#tagInput").onblur = e => { if (e.target.value.trim()) addEditTag(e.target.value); };
+$("#tagBox").onclick = e => { if (e.target === e.currentTarget) $("#tagInput").focus(); };
+$("#addEnv").onclick = () => envRow();
+$("#addHeader").onclick = () => headerRow();
+$("#addBtn").onclick = () => openEditor(null);
+$("#addMenuBtn").onclick = e => {
+  e.stopPropagation();
+  const menu = $("#addMenu");
+  closeMenus(menu);
+  menu.hidden = !menu.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) menu.firstElementChild.focus();
+};
+
+let toolsServer = null;
+const TIER_ICONS = Object.fromEntries(Object.entries({
+  read: `<path d="M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>`,
+  write: `<path d="M10.5 2.5l3 3L5.5 13.5h-3v-3z"/><path d="M8.5 4.5l3 3"/>`,
+  destructive: `<path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.7 9h6.6l.7-9"/>`,
+  unknown: `<path d="M6 6a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2v.5"/><circle cx="8" cy="12" r=".5"/>`,
+}).map(([tier, paths]) => [tier, `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`]));
+
+function renderToolsCount() {
+  const boxes = [...$("#toolsList").querySelectorAll("input")];
+  $("#toolsCount").textContent = t("toolsCount", { n: boxes.filter(b => b.checked).length, total: boxes.length });
+}
+
+async function openTools(name) {
+  let tools;
+  try { tools = await api("GET", `/api/hub/tools?name=${encodeURIComponent(name)}`); }
+  catch (e) { return toast(e.message, true); }
+  toolsServer = name;
+  $("#toolsTitle").textContent = t("toolsOf", { name });
+  $("#toolsFilter").value = "";
+  $("#toolsError").textContent = "";
+  $("#toolsList").replaceChildren(...tools.map(tool => {
+    const row = el("label", { className: "tool", title: tool.description });
+    row.dataset.tier = tool.tier;
+    row.dataset.search = `${tool.name} ${tool.title || ""} ${tool.description}`.toLowerCase();
+    const box = el("input", { type: "checkbox", checked: tool.enabled, value: tool.name });
+    box.onchange = renderToolsCount;
+    const review = tool.review && el("span", { className: "chip warn", textContent: t(tool.review === "new" ? "reviewNew" : "reviewChanged"), title: t("heldTitle") });
+    const level = el("span", { className: `tier-icon ${tool.tier}`, title: t(`tierTitle_${tool.tier}`), role: "img", ariaLabel: t(`tier_${tool.tier}`) });
+    level.innerHTML = TIER_ICONS[tool.tier];
+    const flagged = tool.findings && el("span", { className: "chip bad", textContent: t("flaggedChip"), title: tool.findings.map(findingText).join("\n") });
+    row.append(box, el("span", {}, el("b", { textContent: tool.name }), review ? " " : null, review, flagged ? " " : null, flagged,
+      el("small", { textContent: tool.description })), level);
+    return row;
+  }));
+  renderToolsCount();
+  $("#toolsDialog").showModal();
+  $("#toolsFilter").focus();
+}
+
+$("#toolsFilter").oninput = e => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const row of $("#toolsList").children) row.hidden = q && !row.dataset.search.includes(q);
+};
+const TOOL_SELECTION = {
+  all: () => true,
+  none: () => false,
+  read: tier => tier === "read",
+  write: tier => tier === "write",
+};
+$("#toolsSelBtn").onclick = e => {
+  e.stopPropagation();
+  const menu = $("#toolsSelMenu");
+  closeMenus(menu);
+  menu.hidden = !menu.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) menu.firstElementChild.focus();
+};
+$("#toolsSelMenu").onclick = e => {
+  const keep = TOOL_SELECTION[e.target.closest("[data-sel]")?.dataset.sel];
+  if (!keep) return;
+  for (const row of $("#toolsList").children) if (!row.hidden) $("input", row).checked = keep(row.dataset.tier);
+  renderToolsCount();
+};
+$("#toolsSel").onkeydown = e => {
+  if (e.key !== "Escape" || $("#toolsSelMenu").hidden) return;
+  e.preventDefault();
+  e.stopPropagation();
+  closeMenus();
+  $("#toolsSelBtn").focus();
+};
+$("#toolsCancel").onclick = () => $("#toolsDialog").close();
+$("#toolsForm").onsubmit = async e => {
+  e.preventDefault();
+  const disabled = [...$("#toolsList").querySelectorAll("input:not(:checked)")].map(b => b.value);
+  const entry = { ...servers()[toolsServer] };
+  if (disabled.length) entry.disabledTools = disabled; else delete entry.disabledTools;
+  delete entry.enabledTools;
+  if (await saveServers({ ...servers(), [toolsServer]: entry })) $("#toolsDialog").close();
+};
+
+let reviewServer = null;
+const REVIEW_KINDS = [["@prompt/", "reviewPrompt"], ["@template/", "reviewTemplate"], ["@resource/", "reviewResource"]];
+const reviewLabel = key => {
+  if (key === "@server") return t("reviewServerText");
+  const [prefix, text] = REVIEW_KINDS.find(([p]) => key.startsWith(p)) || [];
+  return prefix ? t(text, { name: key.slice(prefix.length) }) : key;
+};
+const findingText = f => `${t(`rule_${f.rule}`)} (${f.field}): ${f.excerpt}`;
+const sortedJson = value => JSON.stringify(value, (_, v) => v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v, 2);
+const asText = value => typeof value === "string" ? value : sortedJson(value);
+
+async function openReview(name) {
+  let items;
+  try { items = await api("GET", `/api/hub/review?name=${encodeURIComponent(name)}`); }
+  catch (e) { return toast(e.message, true); }
+  reviewServer = name;
+  $("#reviewTitle").textContent = t("reviewOf", { name });
+  $("#reviewList").replaceChildren(...items.map((item, i) => {
+    const before = item.before || {};
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(item.after)])]
+      .filter(k => k !== "name" && sortedJson(before[k]) !== sortedJson(item.after[k]));
+    const box = el("input", { type: "checkbox", checked: !item.findings.length, value: item.name, id: `review${i}` });
+    box.dataset.hash = item.hash;
+    const label = el("label", { htmlFor: box.id }, el("b", { textContent: reviewLabel(item.name) }), " ",
+      el("span", { className: "chip warn", textContent: t(item.status === "new" ? "reviewNew" : "reviewChanged") }));
+    const findings = item.findings.length ? el("ul", { className: "findings" }, ...item.findings.map(f =>
+      el("li", {}, el("b", { textContent: t(`rule_${f.rule}`) }), el("small", { textContent: f.field }), el("code", { textContent: f.excerpt })))) : null;
+    const diff = keys.map(k => el("div", { className: "diff" }, el("small", { textContent: k }),
+      k in before ? el("pre", { className: "del", textContent: asText(before[k]), title: t("reviewBefore") }) : null,
+      k in item.after ? el("pre", { className: "add", textContent: asText(item.after[k]), title: t("reviewAfter") }) : null));
+    return el("div", { className: "tool review-item" }, box, el("div", {}, label, findings, ...diff));
+  }));
+  $("#reviewDialog").showModal();
+}
+
+$("#reviewCancel").onclick = () => $("#reviewDialog").close();
+$("#reviewForm").onsubmit = async e => {
+  e.preventDefault();
+  const checked = [...$("#reviewList").querySelectorAll("input:checked")];
+  if (!checked.length) return $("#reviewDialog").close();
+  try {
+    const items = Object.fromEntries(checked.map(b => [b.value, b.dataset.hash]));
+    const { approved, hub } = await api("POST", "/api/hub/approve", { name: reviewServer, items });
+    hubStatus = hub;
+    renderHubStatus();
+    renderList();
+    if (approved.length < checked.length) {
+      toast(t("reviewOutdated"), true);
+      return openReview(reviewServer);
+    }
+    toast(t("reviewApproved", { n: approved.length }));
+    $("#reviewDialog").close();
+  } catch (err) { toast(err.message, true); }
+};
+
+let importResult = null;
+let importSource = null;
+let integrationList = [];
+
+async function refreshIntegrations() {
+  integrationList = await api("GET", "/api/integrations").catch(() => integrationList);
+  renderIntegrations();
+}
+
+function renderIntegrations() {
+  const compact = $("#hubCompact").checked;
+  $("#integrations").replaceChildren(...integrationList.map(c => {
+    const chips = [];
+    if (c.error) chips.push(el("span", { className: "chip bad", textContent: t("intError"), title: fromBackend(c.error), style: "cursor:default" }));
+    else if (!c.installed) chips.push(el("span", { className: "chip", textContent: t("intNotFound"), style: "cursor:default" }));
+    else if (c.connected) chips.push(el("span", { className: "chip ok", textContent: t(c.compact ? "intConnectedCompact" : "intConnectedChip"), style: "cursor:default" }));
+    if (c.importable.length && !c.error) {
+      chips.push(el("button", { type: "button", className: "chip", textContent: t("intImportable", { n: c.importable.length }), title: c.importable.join("\n"), onclick: () => openImport(c.id) }));
+    }
+    const actions = [];
+    if (c.installed && !c.error) {
+      if (!c.connected) actions.push(el("button", { type: "button", className: "btn", textContent: t("intConnect"), onclick: () => integrationAction(c, "connect") }));
+      else {
+        if (c.compact !== compact) actions.push(el("button", { type: "button", className: "btn", textContent: t(compact ? "intToCompact" : "intToFull"), onclick: () => integrationAction(c, "connect") }));
+        actions.push(el("button", { type: "button", className: "btn", textContent: t("intDisconnect"), onclick: () => confirm(t("intConfirmDisconnect", { name: c.name })) && integrationAction(c, "disconnect") }));
+      }
+    }
+    return el("div", { className: "int-row" },
+      el("div", {}, el("div", { className: "int-name" }, el("b", { textContent: c.name }), ...chips),
+        el("div", { className: "int-path", textContent: c.display, title: c.path })),
+      el("div", { className: "int-actions" }, ...actions));
+  }));
+}
+
+async function integrationAction(client, action) {
+  try {
+    integrationList = await api("POST", `/api/integrations/${action}`, { id: client.id, compact: $("#hubCompact").checked });
+    renderIntegrations();
+    toast(t(action === "connect" ? "intConnected" : "intDisconnected", { name: client.name }) + (client.restart ? " " + t("intRestart", { name: client.name }) : ""));
+  } catch (err) { toast(err.message, true); }
+}
+
+function resetImport() {
+  importResult = null;
+  $("#importPreview").hidden = true;
+  $("#importPreview").replaceChildren();
+  $("#importError").textContent = "";
+  $("#importSubmit").disabled = true;
+}
+
+function renderImport(result) {
+  const names = Object.keys(result.servers);
+  const existing = new Set(result.existing);
+  const box = $("#importPreview");
+  box.replaceChildren(
+    el("div", { className: "imp-head", textContent: t("importDetected", { format: t(`fmt.${result.format}`), n: names.length }) }),
+    el("div", { className: "imp-list" }, ...names.map(name => {
+      const entry = result.servers[name];
+      const kind = transportOf(entry);
+      return el("div", { className: "imp-row" },
+        el("b", { textContent: name }),
+        el("span", { className: "imp-cmd", textContent: kind === "stdio" ? [entry.command, ...(entry.args || [])].map(shellQuote).join(" ") : `${kind.toUpperCase()} · ${entry.url}` }),
+        entry.enabled === false ? el("span", { className: "chip", textContent: t("importDisabled") }) : null,
+        existing.has(name) ? el("span", { className: "chip warn", textContent: t("importReplaces") }) : null);
+    })),
+    ...(result.warnings.length || result.skipped.length ? [el("ul", { className: "imp-warn" },
+      ...result.warnings.map(w => el("li", { textContent: t(`warn.${w.reason}`, { server: w.server, key: w.key }) })),
+      ...(result.skipped.length ? [el("li", { textContent: t("importSkippedList", { list: result.skipped.join(", ") }) })] : []))] : []));
+  box.hidden = false;
+}
+
+async function previewImport() {
+  const text = $("#importText").value;
+  if (!text.trim()) return resetImport();
+  try {
+    const result = await api("POST", "/api/import/parse", { text });
+    if ($("#importText").value !== text) return;
+    importResult = result;
+    $("#importError").textContent = "";
+    $("#importSubmit").disabled = false;
+    renderImport(result);
+  } catch (e) {
+    if ($("#importText").value !== text) return;
+    resetImport();
+    $("#importError").textContent = e.message;
+  }
+}
+
+$("#importText").addEventListener("input", () => {
+  setImportSource(null);
+  clearTimeout(previewImport.timer);
+  previewImport.timer = setTimeout(previewImport, 250);
+});
+function setImportSource(client) {
+  importSource = client;
+  $("#importMoveRow").hidden = !client;
+  $("#importMove").checked = false;
+  if (client) $("#importMoveLabel").textContent = t("importMove", { name: client.name });
+}
+
+async function loadImportSource(client) {
+  try {
+    const exported = await api("POST", "/api/integrations/export", { id: client.id });
+    $("#importText").value = exported.text;
+    setImportSource({ ...client, servers: exported.servers });
+    previewImport();
+  } catch (err) { $("#importError").textContent = err.message; }
+}
+
+async function openImport(clientId) {
+  $("#importText").value = "";
+  resetImport();
+  setImportSource(null);
+  $("#importSources").hidden = true;
+  $("#importer").showModal();
+  $("#importText").focus();
+  await refreshIntegrations();
+  const sources = integrationList.filter(c => c.importable.length && !c.error);
+  $("#importSources").replaceChildren(el("span", { className: "hint", textContent: t("importFrom") }),
+    ...sources.map(c => el("button", { type: "button", className: "chip", textContent: `${c.name} · ${c.importable.length}`, onclick: () => loadImportSource(c) })));
+  $("#importSources").hidden = !sources.length;
+  const wanted = sources.find(c => c.id === clientId);
+  if (wanted) loadImportSource(wanted);
+}
+
+$("#importBtn").onclick = () => openImport();
+$("#copyJsonBtn").onclick = () => {
+  closeMenus();
+  navigator.clipboard.writeText(JSON.stringify({ mcpServers: servers() }, null, 2))
+    .then(() => toast(t("jsonCopied")), err => toast(err.message, true));
+};
+$("#revealBtn").onclick = () => api("POST", "/api/reveal").catch(err => toast(err.message, true));
+$("#importCancel").onclick = () => $("#importer").close();
+$("#importForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!importResult) return;
+  const picked = importResult.servers, skipped = importResult.skipped;
+  if (await saveServers({ ...servers(), ...picked })) {
+    const source = importSource, move = $("#importMove").checked;
+    $("#importer").close();
+    let message = t("imported", { n: Object.keys(picked).length }) + (skipped.length ? t("skipped", { list: skipped.join(", ") }) : "");
+    if (source && move) {
+      const names = Object.keys(picked).filter(name => source.servers.includes(name));
+      try {
+        integrationList = await api("POST", "/api/integrations/remove", { id: source.id, names });
+        renderIntegrations();
+        message += " " + t("importMoved", { name: source.name, n: names.length });
+      } catch (err) { return toast(err.message, true); }
+    }
+    toast(message);
+  }
+};
+
+
+function fillSettings() {
+  const f = $("#settingsForm");
+  for (const [k, v] of Object.entries(state.settings)) {
+    if (!f[k]) continue;
+    if (f[k].type === "checkbox") f[k].checked = v; else f[k].value = v;
+  }
+}
+$("#settingsForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  const body = {};
+  for (const k of Object.keys(state.settings)) if (f[k]) body[k] = f[k].type === "checkbox" ? f[k].checked : f[k].value;
+  try {
+    state = await api("PUT", "/api/settings", body);
+    applyTheme(state.settings.theme, state.settings.palette);
+    if (rememberLanguage(state.settings.language)) return;
+    fillSettings(); render();
+    toast(t("settingsSaved"));
+  } catch (err) { toast(err.message, true); }
+};
+
+
+function showSettingsSection(name) {
+  if (!$(`[data-sec-panel="${name}"]`)) name = "clients";
+  for (const b of $("#settingsNav").children) b.classList.toggle("active", b.dataset.sec === name);
+  for (const p of document.querySelectorAll("[data-sec-panel]")) p.hidden = p.dataset.secPanel !== name;
+  try { localStorage.setItem("settingsSection", name); } catch {}
+}
+$("#settingsNav").onclick = e => {
+  const b = e.target.closest("button");
+  if (b) showSettingsSection(b.dataset.sec);
+};
+try { showSettingsSection(localStorage.getItem("settingsSection") || "clients"); } catch { showSettingsSection("clients"); }
+
+let tab = "servers";
+function showTab(name) {
+  if (!document.querySelector(`#tabs [data-tab="${name}"]`)) name = "servers";
+  tab = name;
+  const hash = name === "servers" ? "" : "#" + name;
+  if (location.hash !== hash) history.pushState(null, "", hash || location.pathname + location.search);
+  for (const x of $("#tabs").children) x.classList.toggle("active", x.dataset.tab === name);
+  for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== name;
+  if (name === "inspector") fillInspServers();
+  if (name === "log") refreshCalls();
+  if (name === "clients") refreshClients();
+  if (name === "settings") refreshIntegrations();
+}
+$("#tabs").onclick = e => {
+  const b = e.target.closest("button");
+  if (b) showTab(b.dataset.tab);
+};
+addEventListener("popstate", () => showTab(location.hash.slice(1)));
+$("#filter").oninput = renderList;
+const DEFAULT_SORT_DIR = { recent: "desc", name: "asc", config: "asc" };
+const SORT_DIR_LABELS = {
+  recent: { asc: t("recentAsc"), desc: t("recentDesc") },
+  name: { asc: t("nameAsc"), desc: t("nameDesc") },
+  config: { asc: t("configAsc"), desc: t("configDesc") },
+};
+const SORT_ICONS = {
+  asc: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13V3M1.5 5.5 4 3l2.5 2.5M9 4h2M9 8h4M9 12h6"/></svg>`,
+  desc: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v10M1.5 10.5 4 13l2.5-2.5M9 4h6M9 8h4M9 12h2"/></svg>`,
+};
+let sortDir = "desc";
+
+function renderSortDir() {
+  const label = SORT_DIR_LABELS[$("#sort").value][sortDir];
+  const button = $("#sortDir");
+  button.innerHTML = SORT_ICONS[sortDir];
+  button.title = t("clickToReverse", { label });
+  button.setAttribute("aria-label", t("direction", { label }));
+}
+
+function storeSort() {
+  try {
+    localStorage.setItem("sort", $("#sort").value);
+    localStorage.setItem("sortDir", sortDir);
+  } catch {}
+}
+
+enhanceSelect($("#sort"), { bare: true, align: "right" });
+try {
+  $("#sort").value = localStorage.getItem("sort") || "recent";
+  sortDir = localStorage.getItem("sortDir") || DEFAULT_SORT_DIR[$("#sort").value];
+} catch {}
+if (!DEFAULT_SORT_DIR[$("#sort").value]) $("#sort").value = "recent";
+if (!SORT_ICONS[sortDir]) sortDir = DEFAULT_SORT_DIR[$("#sort").value];
+renderSortDir();
+$("#sort").onchange = () => {
+  sortDir = DEFAULT_SORT_DIR[$("#sort").value];
+  storeSort();
+  renderSortDir();
+  renderList();
+};
+$("#sortDir").onclick = () => {
+  sortDir = sortDir === "asc" ? "desc" : "asc";
+  storeSort();
+  renderSortDir();
+  renderList();
+};
+
+const insp = { name: null, catalog: null, kind: "tools", selected: null, logSince: 0, logTimer: null };
+const KINDS = [["tools", "Tools"], ["resources", "Resources"], ["resourceTemplates", "Templates"], ["prompts", "Prompts"]];
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+}
+
+function fillInspServers() {
+  const sel = $("#inspServer"), current = sel.value || insp.name;
+  sel.replaceChildren(...Object.keys(servers()).map(n => el("option", { value: n, textContent: n })));
+  if (current && servers()[current]) sel.value = current;
+}
+
+async function inspConnect() {
+  const name = $("#inspServer").value;
+  if (!name) return;
+  if (insp.name) await inspDisconnect();
+  $("#inspError").textContent = "";
+  $("#inspInfo").textContent = t("startingServer", { name });
+  $("#inspConnect").disabled = true;
+  $("#inspLog").textContent = "";
+  insp.logSince = 0;
+  try {
+    insp.catalog = await api("POST", "/api/inspect/connect", { name });
+    insp.name = name;
+    insp.selected = null;
+    insp.kind = KINDS.find(([k]) => insp.catalog[k].length)?.[0] || "tools";
+    const info = insp.catalog.initialize;
+    $("#inspInfo").textContent = t("protocolInfo", { name: info.serverInfo?.name || name, version: info.serverInfo?.version || "", protocol: info.protocolVersion });
+    $("#inspMain").hidden = false;
+    $("#inspConnect").hidden = true;
+    $("#inspDisconnect").hidden = false;
+    renderInspSide();
+    renderInspDetail();
+    clearInterval(insp.logTimer);
+    insp.logTimer = setInterval(pollInspLog, 1500);
+  } catch (e) {
+    $("#inspError").textContent = e.message;
+    $("#inspInfo").textContent = "";
+  } finally {
+    $("#inspConnect").disabled = false;
+    pollInspLog();
+  }
+}
+
+async function inspDisconnect() {
+  clearInterval(insp.logTimer);
+  const name = insp.name;
+  insp.name = null;
+  $("#inspMain").hidden = true;
+  $("#inspConnect").hidden = false;
+  $("#inspDisconnect").hidden = true;
+  $("#inspInfo").textContent = t("disconnected");
+  if (name) await api("POST", "/api/inspect/disconnect", { name }).catch(() => {});
+}
+
+$("#inspConnect").onclick = inspConnect;
+$("#inspDisconnect").onclick = inspDisconnect;
+$("#inspServer").onchange = () => { if (insp.name) inspConnect(); };
+addEventListener("pagehide", () => {
+  if (insp.name) fetch("/api/inspect/disconnect", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: insp.name }) });
+});
+
+async function pollInspLog() {
+  const name = insp.name || $("#inspServer").value;
+  if (!name) return;
+  const data = await api("GET", `/api/inspect/log?name=${encodeURIComponent(name)}&since=${insp.logSince}`).catch(() => null);
+  if (!data) return;
+  const pre = $("#inspLog");
+  for (const entry of data.entries) {
+    insp.logSince = Math.max(insp.logSince, entry.t);
+    const text = typeof entry.data === "string" ? entry.data : JSON.stringify(entry.data);
+    const cls = entry.kind === "notification" || entry.kind === "server-request" ? "n" : entry.kind === "exit" ? "e" : "";
+    pre.append(el("span", { className: cls, textContent: `[${entry.kind}] ${text}\n` }));
+  }
+  if (data.entries.length) pre.scrollTop = pre.scrollHeight;
+  if (insp.name && !data.connected) {
+    $("#inspError").textContent = t("processEnded");
+    inspDisconnect();
+  }
+}
+
+function renderInspSide() {
+  const nav = $("#inspKinds");
+  nav.replaceChildren(...KINDS.filter(([k]) => k !== "resourceTemplates" || insp.catalog[k].length).map(([k, label]) => {
+    const b = el("button", { textContent: `${label} ${insp.catalog[k].length}`, className: k === insp.kind ? "active" : "" });
+    b.onclick = () => { insp.kind = k; insp.selected = null; renderInspSide(); renderInspDetail(); };
+    return b;
+  }));
+  const items = insp.catalog[insp.kind];
+  const box = $("#inspItems");
+  if (!items.length) return box.replaceChildren(el("div", { className: "empty", textContent: t("nothingHere") }));
+  box.replaceChildren(...items.map((item, i) => {
+    const b = el("button", { className: "item" + (i === insp.selected ? " active" : "") },
+      el("b", { textContent: item.name || item.uri || item.uriTemplate }),
+      el("small", { textContent: item.title || item.description || item.uri || "" }));
+    b.onclick = () => { insp.selected = i; renderInspSide(); renderInspDetail(); };
+    return b;
+  }));
+}
+
+function fieldFor(name, schema = {}, required = false) {
+  const type = Array.isArray(schema.type) ? schema.type.find(kind => kind !== "null") : schema.type;
+  const label = el("label", { className: "f" });
+  const head = el("span", {}, el("b", { textContent: name }), required ? el("span", { className: "req", textContent: " *" }) : null,
+    type ? ` · ${type}` : "", schema.description ? ` – ${schema.description}` : "");
+  let input;
+  if (schema.enum) {
+    input = el("select", {}, ...(required ? [] : [el("option", { value: "", textContent: "—" })]),
+      ...schema.enum.map(v => el("option", { value: JSON.stringify(v), textContent: String(v) })));
+    input.dataset.kind = "enum";
+  } else if (type === "boolean") {
+    input = el("select", {}, el("option", { value: "", textContent: "—" }), el("option", { value: "true", textContent: "true" }), el("option", { value: "false", textContent: "false" }));
+    input.dataset.kind = "enum";
+  } else if (type === "number" || type === "integer") {
+    input = el("input", { type: "number", step: type === "integer" ? "1" : "any" });
+    input.dataset.kind = "number";
+  } else if (type === "object" || type === "array" || !type) {
+    input = el("textarea", { rows: 3, placeholder: type === "array" ? "[ ]" : type === "object" ? "{ }" : t("jsonOrText") });
+    input.dataset.kind = "json";
+  } else {
+    input = el("input", { type: "text", placeholder: schema.format || "" });
+    input.dataset.kind = "text";
+  }
+  if (schema.default !== undefined) setFieldValue(input, schema.default);
+  input.name = name;
+  input.dataset.required = required ? "1" : "";
+  label.append(head, input.tagName === "SELECT" ? enhanceSelect(input) : input);
+  return label;
+}
+
+function setFieldValue(input, value) {
+  if (value === undefined) return (input.value = "");
+  if (input.dataset.kind === "enum") input.value = JSON.stringify(value);
+  else if (input.dataset.kind === "json") input.value = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  else input.value = value;
+}
+
+function readFields(container) {
+  const out = {};
+  for (const input of container.querySelectorAll("[name]")) {
+    const raw = input.value;
+    if (raw === "") {
+      if (input.dataset.required) throw new Error(t("requiredField", { name: input.name }));
+      continue;
+    }
+    if (input.dataset.kind === "enum") out[input.name] = JSON.parse(raw);
+    else if (input.dataset.kind === "number") out[input.name] = Number(raw);
+    else if (input.dataset.kind === "json") {
+      try { out[input.name] = JSON.parse(raw); } catch { out[input.name] = raw; }
+    } else out[input.name] = raw;
+  }
+  return out;
+}
+
+function argsEditor(schema) {
+  const props = schema?.properties || {};
+  const required = new Set(schema?.required || []);
+  const fields = el("div", { className: "fields" }, ...Object.entries(props).map(([k, s]) => fieldFor(k, s, required.has(k))));
+  const json = el("textarea", { rows: 10, spellcheck: false, hidden: true });
+  const toggle = el("button", { type: "button", className: "btn ghost", textContent: t("editAsJson") });
+  let jsonMode = false;
+  toggle.onclick = () => {
+    try {
+      if (!jsonMode) json.value = JSON.stringify(readFields(fields), null, 2);
+      else {
+        const data = JSON.parse(json.value || "{}");
+        for (const input of fields.querySelectorAll("[name]")) setFieldValue(input, data[input.name]);
+      }
+    } catch (e) { return toast(e.message, true); }
+    jsonMode = !jsonMode;
+    fields.hidden = jsonMode;
+    json.hidden = !jsonMode;
+    toggle.textContent = t(jsonMode ? "editAsForm" : "editAsJson");
+  };
+  const node = el("div", { className: "fields" }, Object.keys(props).length ? fields : el("p", { className: "desc", textContent: t("noParams") }), json,
+    el("div", {}, toggle));
+  node.read = () => (jsonMode ? JSON.parse(json.value || "{}") : readFields(fields));
+  return node;
+}
+
+function promptArgsSchema(prompt) {
+  return {
+    properties: Object.fromEntries((prompt.arguments || []).map(a => [a.name, { type: "string", description: a.description }])),
+    required: (prompt.arguments || []).filter(a => a.required).map(a => a.name),
+  };
+}
+
+function templateVars(uriTemplate) {
+  return [...uriTemplate.matchAll(/\{[+#./;?&]?([^}]+)\}/g)].flatMap(m => m[1].split(",").map(v => v.replace(/\*$|:\d+$/, "")));
+}
+
+function expandTemplate(uriTemplate, values) {
+  return uriTemplate.replace(/\{([+#./;?&]?)([^}]+)\}/g, (_, op, list) => {
+    const names = list.split(",").map(v => v.replace(/\*$|:\d+$/, "")).filter(n => values[n] !== undefined);
+    const enc = v => (op === "+" || op === "#" ? encodeURI(String(v)) : encodeURIComponent(String(v)));
+    if (!names.length) return "";
+    if (op === "?" || op === "&") return op + names.map(n => `${n}=${enc(values[n])}`).join("&");
+    const sep = { "/": "/", ".": ".", ";": ";", "#": "," }[op] || ",";
+    const prefix = { "/": "/", ".": ".", ";": ";", "#": "#" }[op] || "";
+    return prefix + names.map(n => (op === ";" ? `${n}=${enc(values[n])}` : enc(values[n]))).join(sep);
+  });
+}
+
+function renderInspDetail() {
+  const d = $("#inspDetail");
+  const item = insp.catalog[insp.kind][insp.selected];
+  if (!item) return d.replaceChildren(el("p", { className: "desc", textContent: t("s.pickLeft") }));
+  const title = item.name || item.uri || item.uriTemplate;
+  const parts = [el("h2", { textContent: title })];
+  if (item.title && item.title !== title) parts.push(el("div", { textContent: item.title }));
+  if (item.description) parts.push(el("p", { className: "desc", textContent: item.description }));
+  const result = el("div", { className: "result" });
+  let editor, buttonLabel, run;
+
+  if (insp.kind === "tools") {
+    editor = argsEditor(item.inputSchema);
+    buttonLabel = t("run");
+    run = () => ["tools/call", { name: item.name, arguments: editor.read() }];
+    if (item.annotations) parts.push(el("div", { className: "meta" }, ...Object.entries(item.annotations)
+      .filter(([, v]) => v !== false && typeof v !== "string").map(([k]) => el("span", { className: "chip", style: "cursor:default", textContent: k }))));
+  } else if (insp.kind === "resources") {
+    parts.push(el("div", {}, el("code", { textContent: item.uri }), item.mimeType ? el("span", { className: "hint", textContent: ` · ${item.mimeType}` }) : null));
+    buttonLabel = t("read");
+    run = () => ["resources/read", { uri: item.uri }];
+  } else if (insp.kind === "resourceTemplates") {
+    const vars = templateVars(item.uriTemplate);
+    editor = argsEditor({ properties: Object.fromEntries(vars.map(v => [v, { type: "string" }])), required: vars });
+    parts.push(el("div", {}, el("code", { textContent: item.uriTemplate })));
+    buttonLabel = t("read");
+    run = () => ["resources/read", { uri: expandTemplate(item.uriTemplate, editor.read()) }];
+  } else {
+    editor = argsEditor(promptArgsSchema(item));
+    buttonLabel = t("get");
+    run = () => ["prompts/get", { name: item.name, arguments: editor.read() }];
+  }
+
+  const button = el("button", { className: "btn primary", textContent: buttonLabel });
+  button.onclick = async () => {
+    let method, params;
+    try { [method, params] = run(); } catch (e) { return toast(e.message, true); }
+    button.disabled = true;
+    result.replaceChildren(el("div", { className: "result-head", textContent: t("running") }));
+    const started = performance.now();
+    try {
+      const data = await api("POST", "/api/inspect/call", { name: insp.name, method, params });
+      renderResult(result, data.result, Math.round(performance.now() - started), { method, params });
+    } catch (e) {
+      result.replaceChildren(el("div", { className: "result-head" }, el("span", { className: "bad", textContent: t("error") })),
+        el("div", { className: "block" }, el("pre", { textContent: e.message })));
+    } finally { button.disabled = false; }
+  };
+  if (editor) parts.push(editor);
+  parts.push(el("div", {}, button), result);
+  if (item.inputSchema || item.outputSchema) parts.push(el("details", { className: "raw" }, el("summary", { textContent: "Schema" }),
+    el("pre", { textContent: JSON.stringify({ inputSchema: item.inputSchema, outputSchema: item.outputSchema }, null, 2) })));
+  d.replaceChildren(...parts);
+}
+
+function contentBlock(c) {
+  const label = c.type + (c.mimeType ? ` · ${c.mimeType}` : "") + (c.uri ? ` · ${c.uri}` : "");
+  let body;
+  if (c.type === "text") body = el("pre", { textContent: prettyMaybe(c.text) });
+  else if (c.type === "image") body = el("img", { src: `data:${c.mimeType};base64,${c.data}` });
+  else if (c.type === "audio") body = el("audio", { controls: true, src: `data:${c.mimeType};base64,${c.data}` });
+  else if (c.type === "resource") return contentBlock({ ...c.resource, type: c.resource.text !== undefined ? "text" : "blob" });
+  else if (c.type === "blob" && c.mimeType?.startsWith("image/")) body = el("img", { src: `data:${c.mimeType};base64,${c.blob}` });
+  else if (c.type === "blob") body = el("pre", { textContent: t("binaryData", { n: Math.round((c.blob?.length || 0) * 0.75) }) });
+  else body = el("pre", { textContent: JSON.stringify(c, null, 2) });
+  return el("div", { className: "block" }, el("span", { textContent: label }), body);
+}
+
+function prettyMaybe(text) {
+  try { const v = JSON.parse(text); if (typeof v === "object" && v) return JSON.stringify(v, null, 2); } catch {}
+  return text;
+}
+
+function renderResult(box, res, ms, request) {
+  const isError = res?.isError;
+  const head = el("div", { className: "result-head" }, el("span", { className: isError ? "bad" : "good", textContent: isError ? t("toolError") : "OK" }), `${ms} ms`);
+  const blocks = [];
+  if (res?.content) blocks.push(...res.content.map(contentBlock));
+  if (res?.contents) blocks.push(...res.contents.map(c => contentBlock({ ...c, type: c.text !== undefined ? "text" : "blob" })));
+  if (res?.messages) blocks.push(...res.messages.map(m => {
+    const b = contentBlock(m.content);
+    b.firstChild.textContent = `${m.role} · ${b.firstChild.textContent}`;
+    return b;
+  }));
+  if (res?.structuredContent) blocks.push(el("div", { className: "block" }, el("span", { textContent: "structuredContent" }), el("pre", { textContent: JSON.stringify(res.structuredContent, null, 2) })));
+  box.replaceChildren(head, ...blocks,
+    el("details", { className: "raw" }, el("summary", { textContent: t("rawData") }),
+      el("pre", { textContent: JSON.stringify({ request, response: res }, null, 2) })));
+}
+
+
+const CLIENT_NAMES = { "claude-code": "Claude Code", "claude-ai": "Claude Desktop", "mcp-hub-inspector": "Inspector" };
+const clientName = c => CLIENT_NAMES[c] || (c.startsWith("local-agent-mode-") ? "Claude Desktop (Agent)" : fromBackend(c));
+let calls = [];
+
+function fillSelect(sel, values, allLabel, label = v => v) {
+  const current = sel.value;
+  sel.replaceChildren(el("option", { value: "", textContent: allLabel }), ...values.map(v => el("option", { value: v, textContent: label(v) })));
+  sel.value = values.includes(current) ? current : "";
+}
+
+let stats = null;
+const fmt = new Intl.NumberFormat(LOCALE);
+const ms = v => v >= 1000 ? `${fmt.format(Math.round(v / 100) / 10)} s` : `${fmt.format(v)} ms`;
+const size = v => v == null ? "–" : v >= 1e6 ? `${fmt.format(Math.round(v / 1e5) / 10)} MB` : v >= 1000 ? `${fmt.format(Math.round(v / 100) / 10)} kB` : `${fmt.format(v)} B`;
+const tokensTitle = v => v == null ? "" : t("approxTokens", { n: fmt.format(Math.round(v / 4)) });
+
+async function refreshStats() {
+  const fresh = await api("GET", "/api/stats?days=14").catch(() => null);
+  if (!fresh || JSON.stringify(fresh) === JSON.stringify(stats)) return;
+  stats = fresh;
+  renderStats();
+}
+
+function renderStats() {
+  const s = stats;
+  $("#statsScope").textContent = s.total
+    ? t("statsScope", { n: fmt.format(s.total), date: new Date(s.since * 1000).toLocaleDateString(LOCALE) }) + (s.total >= s.kept ? t("statsKept", { n: fmt.format(s.kept) }) : "")
+    : t("noCallsYet");
+  const rate = s.total ? (s.errors / s.total) * 100 : 0;
+  const kpi = (label, value, note) => el("div", { className: "kpi" }, el("span", { textContent: label }), el("b", { textContent: value }), note ? el("small", { textContent: note }) : null);
+  $("#statsKpis").replaceChildren(...[
+    kpi(t("calls"), fmt.format(s.total), t("inDays", { n: fmt.format(s.days.reduce((n, d) => n + d.ok + d.errors, 0)) })),
+    kpi(t("errorRate"), `${fmt.format(Math.round(rate * 10) / 10)} %`, t("errorsN", { n: fmt.format(s.errors), count: s.errors })),
+    kpi(t("typicalDuration"), ms(s.median), t("median")),
+    kpi(t("clients"), fmt.format(s.clients), t("withCalls")),
+    kpi(t("responseVolume"), size(s.volume), s.medianSize == null ? null : t("perCall", { size: size(s.medianSize) })),
+    s.leaks ? kpi(t("leakKpi"), fmt.format(s.leaks), t("leakKpiNote")) : null,
+  ].filter(Boolean));
+
+  const max = Math.max(1, ...s.days.map(d => d.ok + d.errors));
+  const chart = $("#statsChart");
+  chart.style.setProperty("--days", s.days.length);
+  const label = d => new Date(`${d.day}T12:00`).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "numeric" });
+  chart.replaceChildren(el("div", { className: "max" }, el("span", { textContent: fmt.format(max) })), ...s.days.map(d => {
+    const col = el("div", { className: "col", role: "img" });
+    col.setAttribute("aria-label", t("dayAria", { day: label(d), n: d.ok + d.errors, e: d.errors }));
+    const part = (n, cls) => n ? el("i", { className: cls, style: `height:${(n / max) * 150}px` }) : null;
+    col.append(el("div", { className: "tip" }, el("b", { textContent: label(d) }), el("br"), t("dayTip", { n: fmt.format(d.ok + d.errors), e: fmt.format(d.errors) })),
+      ...[part(d.errors, "err"), part(d.ok, "ok")].filter(Boolean));
+    return col;
+  }));
+  const days = el("div", { className: "chart-days" });
+  days.style.setProperty("--days", s.days.length);
+  days.append(...s.days.map((d, i) => el("span", { textContent: i % 2 === s.days.length % 2 ? "" : new Date(`${d.day}T12:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "numeric" }) })));
+  chart.nextElementSibling?.classList.contains("chart-days") ? chart.nextElementSibling.replaceWith(days) : chart.after(days);
+
+  const head = (...cols) => el("tr", {}, ...cols.map(c => el("th", { textContent: c })));
+  const top = Math.max(1, ...s.servers.map(x => x.calls));
+  $("#statsServers").replaceChildren(head(t("server"), t("calls"), t("errors"), t("median"), "p95", t("size"), t("last")), ...s.servers.map(x => {
+    const row = el("tr", { className: "pick", title: t("filterLog", { name: x.server }) },
+      el("td", { className: "name", textContent: x.server }),
+      el("td", {}, el("span", { className: "share" }, el("i", { style: `width:${Math.max(2, (x.calls / top) * 60)}px` }), fmt.format(x.calls))),
+      el("td", { textContent: x.errors ? `${fmt.format(x.errors)} (${fmt.format(Math.round((x.errors / x.calls) * 100))} %)` : "–" }),
+      el("td", { textContent: ms(x.median) }),
+      el("td", { textContent: ms(x.p95) }),
+      el("td", { textContent: size(x.size), title: tokensTitle(x.size) }),
+      el("td", { textContent: ago(x.last) }));
+    row.onclick = () => { $("#callServer").value = x.server; renderCalls(); };
+    return row;
+  }));
+  if (!s.servers.length) $("#statsServers").append(el("tr", {}, el("td", { colSpan: 7, className: "hint", textContent: t("noCallsYetDot") })));
+  $("#statsSlowest").replaceChildren(head(t("tool"), t("calls"), t("median"), "p95"), ...s.slowest.map(x => el("tr", {},
+    el("td", { className: "name", textContent: `${x.server}__${x.tool}`, title: `${x.server}__${x.tool}` }),
+    el("td", { textContent: fmt.format(x.calls) }),
+    el("td", { textContent: ms(x.median) }),
+    el("td", { textContent: ms(x.p95) }))));
+  $("#statsLargest").replaceChildren(head(t("tool"), t("calls"), t("median"), t("total")), ...s.largest.map(x => el("tr", {},
+    el("td", { className: "name", textContent: `${x.server}__${x.tool}`, title: `${x.server}__${x.tool}` }),
+    el("td", { textContent: fmt.format(x.calls) }),
+    el("td", { textContent: size(x.size), title: tokensTitle(x.size) }),
+    el("td", { textContent: size(x.volume) }))));
+}
+
+$("#stats").ontoggle = e => { try { localStorage.setItem("statsOpen", e.target.open ? "1" : "0"); } catch {} };
+try { if (localStorage.getItem("statsOpen") === "0") $("#stats").open = false; } catch {}
+
+async function refreshCalls() {
+  refreshStats();
+  const fresh = await api("GET", "/api/calls?limit=500").catch(() => null);
+  if (!fresh) return;
+  const changed = JSON.stringify(fresh.slice(0, 1)) !== JSON.stringify(calls.slice(0, 1)) || fresh.length !== calls.length;
+  calls = fresh;
+  if (changed || !$("#calls").children.length) renderCalls();
+}
+
+function renderCalls() {
+  fillSelect($("#callServer"), [...new Set(calls.map(c => c.server))].sort(), t("allServers"));
+  fillSelect($("#callClient"), [...new Set([...calls.map(c => c.client), ...(logClient ? [logClient] : [])])].sort(), t("allClients"), clientName);
+  if (logClient) { $("#callClient").value = logClient; logClient = null; }
+  const server = $("#callServer").value, client = $("#callClient").value, errors = $("#callErrors").checked, withLeaks = $("#callLeaks").checked;
+  const shown = calls.filter(c => (!server || c.server === server) && (!client || c.client === client) && (!errors || !c.ok) && (!withLeaks || c.leaks));
+  $("#callCount").textContent = t("callCount", { n: shown.length, total: calls.length });
+  const open = new Set([...document.querySelectorAll(".call[open]")].map(d => d.dataset.key));
+  const box = $("#calls");
+  if (!shown.length) return box.replaceChildren(el("div", { className: "empty", textContent: t(calls.length ? "noMatches" : "noHubCalls") }));
+  box.replaceChildren(...shown.map(c => {
+    const key = `${c.t}-${c.target}`;
+    const d = new Date(c.t * 1000);
+    const today = d.toDateString() === new Date().toDateString();
+    const details = el("details", { className: "call", open: open.has(key) },
+      el("summary", {},
+        el("span", { className: "when", textContent: (today ? "" : d.toLocaleDateString(LOCALE, { day: "2-digit", month: "2-digit" }) + " ") + d.toLocaleTimeString(LOCALE), title: d.toLocaleString(LOCALE) }),
+        el("span", { className: "who", textContent: clientName(c.client), title: c.client }),
+        el("span", { className: "what" }, el("b", { textContent: c.server }), ` · ${c.kind === "tool" ? "" : c.kind + " "}${c.target}`,
+          c.leaks ? el("span", { className: "chip bad leak", textContent: t(c.redacted ? "leakRedacted" : "leakChip"), title: c.leaks.map(leakText).join("\n") }) : null),
+        el("span", { className: "size", textContent: c.size == null ? "" : size(c.size), title: tokensTitle(c.size) }),
+        el("span", { className: "ms", textContent: c.ms >= 1000 ? `${(c.ms / 1000).toFixed(1)} s` : `${c.ms} ms` }),
+        el("span", { className: "st " + (c.ok ? "ok" : "bad"), textContent: c.ok ? "OK" : t("error") })),
+      el("div", { className: "body" },
+        c.leaks ? el("div", {}, el("div", { className: "lbl", textContent: t("leaksFound") }), el("p", { className: "leak-note", textContent: c.leaks.map(leakText).join(" · ") + (c.redacted ? ` – ${t("leakWasRedacted")}` : "") })) : null,
+        c.args && c.args !== "{}" ? el("div", {}, el("div", { className: "lbl", textContent: t("arguments") }), el("pre", { textContent: prettyMaybe(c.args) })) : null,
+        el("div", {}, el("div", { className: "lbl", textContent: c.ok ? t("responseStart") : t("error") }), el("pre", { textContent: prettyMaybe(c.ok ? c.result : fromBackend(c.result)) || t("empty") }))));
+    details.dataset.key = key;
+    return details;
+  }));
+}
+for (const id of ["#callServer", "#callClient", "#callErrors", "#callLeaks"]) $(id).onchange = renderCalls;
+function leakText(f) { return `${t(`leak_${f.kind}`)} ${t(f.where === "args" ? "inArgs" : "inResult")}`; }
+
+let clients = [];
+let logClient = null;
+const IDLE_AFTER = 10 * 60;
+
+async function refreshClients() {
+  const fresh = await api("GET", "/api/clients").catch(() => null);
+  if (!fresh) return;
+  const minute = Math.floor(Date.now() / 60000);
+  if (JSON.stringify(fresh) === JSON.stringify(clients) && minute === refreshClients.minute && $("#clients").children.length) return;
+  clients = fresh;
+  refreshClients.minute = minute;
+  renderClients();
+}
+
+function renderClients() {
+  $("#clientCount").textContent = clients.length ? t("clientsN", { n: clients.length }) : "";
+  const box = $("#clients");
+  if (!clients.length) return box.replaceChildren(el("div", { className: "empty", textContent: t("noClients") }));
+  box.replaceChildren(...clients.map(c => {
+    const idle = !c.streams && Date.now() / 1000 - c.lastSeen > IDLE_AFTER;
+    const label = c.profile ? `${c.name} · ${c.profile}` : c.name;
+    const log = c.calls ? el("button", { className: "btn", textContent: t("showInLog") }) : null;
+    if (log) log.onclick = () => { logClient = label; showTab("log"); if (calls.length) renderCalls(); };
+    return el("div", { className: "row" + (idle ? " off" : "") },
+      el("span", { className: "dot " + (idle ? "" : "ok"), title: c.streams ? t("clientLive") : idle ? t("clientIdle") : "" }),
+      el("div", {},
+        el("div", {}, el("span", { className: "name", textContent: clientName(c.name) }), c.version ? el("span", { className: "cmd", textContent: `  ${c.version}` }) : null),
+        el("div", { className: "meta" },
+          c.profile ? el("span", { className: "chip", textContent: c.profile }) : null,
+          c.mode === "compact" ? el("span", { className: "chip", textContent: t("clientCompact") }) : null,
+          c.streams ? el("span", { className: "chip ok", textContent: t("clientLive") }) : null,
+          idle ? el("span", { className: "chip", textContent: t("clientIdle") }) : null,
+          el("span", { className: "chip", textContent: t("clientSince", { when: ago(c.since) }), title: new Date(c.since * 1000).toLocaleString(LOCALE) }),
+          el("span", { className: "chip", textContent: t("clientSeen", { when: ago(c.lastSeen) }), title: new Date(c.lastSeen * 1000).toLocaleString(LOCALE) }),
+          el("span", { className: "chip", textContent: t("clientCalls", { n: c.calls }), title: t("clientRequests", { n: c.requests }) }))),
+      log);
+  }));
+}
+
+let compactSize = null;
+const tokens = chars => new Intl.NumberFormat(LOCALE).format(Math.max(100, Math.round(chars / 4 / 100) * 100));
+
+function renderCompactHint() {
+  const on = $("#hubCompact").checked;
+  const size = compactSize ? { full: tokens(compactSize.fullChars), small: tokens(compactSize.compactChars) } : null;
+  $("#compactHint").textContent = !size ? t(on ? "compactOn" : "compactOff")
+    : t(on ? "compactOnSize" : "compactOffSize", size);
+}
+
+async function refreshCompactSize() {
+  compactSize = await api("GET", "/api/compact").catch(() => compactSize);
+  renderCompactHint();
+}
+
+try { $("#hubCompact").checked = localStorage.getItem("hubCompact") === "1"; } catch {}
+$("#hubCompact").onchange = () => {
+  try { localStorage.setItem("hubCompact", $("#hubCompact").checked ? "1" : "0"); } catch {}
+  render();
+};
+
+function showSnip(name) {
+  if (!$(`[data-snip-panel="${name}"]`)) name = "code";
+  for (const b of $("#hubTabs").children) b.classList.toggle("active", b.dataset.snip === name);
+  for (const p of document.querySelectorAll("[data-snip-panel]")) p.hidden = p.dataset.snipPanel !== name;
+  try { localStorage.setItem("hubSnip", name); } catch {}
+}
+$("#hubTabs").onclick = e => {
+  const b = e.target.closest("button");
+  if (b) showSnip(b.dataset.snip);
+};
+try { showSnip(localStorage.getItem("hubSnip") || "code"); } catch { showSnip("code"); }
+
+for (const b of document.querySelectorAll("[data-copy]")) {
+  b.onclick = () => navigator.clipboard.writeText($("#" + b.dataset.copy).textContent).then(() => toast(t("copied")), err => toast(err.message, true));
+}
+
+async function poll() {
+  try {
+    const [freshHub, freshUsage, freshLive] = await Promise.all([api("GET", "/api/hub"), api("GET", "/api/usage"), api("GET", "/api/live")]);
+    live = freshLive;
+    const minute = Math.floor(Date.now() / 60000);
+    if (JSON.stringify([freshHub, freshUsage]) !== JSON.stringify([hubStatus, usage]) || minute !== poll.minute) {
+      hubStatus = freshHub;
+      usage = freshUsage;
+      poll.minute = minute;
+      if (state && !document.querySelector(".menu:not([hidden])")) renderList();
+    }
+    renderHubStatus();
+    if (tab === "log") refreshCalls();
+    if (tab === "clients") refreshClients();
+    const generation = saveGeneration;
+    const fresh = await api("GET", "/api/state");
+    const modal = $("#editor").open || $("#importer").open;
+    if (!modal && generation === saveGeneration && JSON.stringify([fresh.config, fresh.profiles]) !== JSON.stringify([state?.config, state?.profiles])) {
+      state = fresh;
+      render();
+    }
+  } catch {
+    renderHubStatus(false);
+  }
+}
+
+function applyTheme(setting = "auto", palette = "default") {
+  const root = document.documentElement;
+  if (setting === "light" || setting === "dark") root.dataset.theme = setting;
+  else delete root.dataset.theme;
+  if (palette === "default") delete root.dataset.palette;
+  else root.dataset.palette = palette;
+  try { localStorage.setItem("theme", setting); localStorage.setItem("palette", palette); } catch {}
+  updateFavicon();
+}
+
+function updateFavicon() {
+  const css = getComputedStyle(document.documentElement);
+  const bg = css.getPropertyValue("--accent").trim(), fg = css.getPropertyValue("--on-accent").trim();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${bg}"/><path d="M8 10h6M8 16h6M8 22h6M18 16h6" stroke="${fg}" stroke-width="2.4" stroke-linecap="round"/><path d="M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6" stroke="${fg}" stroke-width="2" fill="none"/></svg>`;
+  document.getElementById("favicon").href = "data:image/svg+xml," + encodeURIComponent(svg);
+}
+updateFavicon();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", updateFavicon);
+
+for (const key of ["language", "theme", "palette"]) {
+  for (const input of document.querySelectorAll(`[form="settingsForm"][name="${key}"]`)) {
+    input.addEventListener("change", () => saveUiSetting(key, input.value));
+  }
+}
+async function saveUiSetting(key, value) {
+  try {
+    state = await api("PUT", "/api/settings", { [key]: value });
+    applyTheme(state.settings.theme, state.settings.palette);
+    rememberLanguage(state.settings.language);
+  } catch (err) {
+    toast(err.message, true);
+    fillSettings();
+  }
+}
+
+function rememberLanguage(setting = "auto") {
+  try { localStorage.setItem("language", setting); } catch {}
+  if (resolveLanguage(setting) === LANG) return false;
+  location.reload();
+  return true;
+}
+
+$("#hubRestart").onclick = async () => {
+  if (!confirm(t("hubRestartConfirm"))) return;
+  const button = $("#hubRestart");
+  const before = state.startedAt;
+  button.disabled = true;
+  button.textContent = t("hubRestarting");
+  try {
+    await api("POST", "/api/restart");
+  } catch (err) {
+    button.disabled = false;
+    button.textContent = t("s.hubRestart");
+    return toast(err.message, true);
+  }
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 1000));
+    const fresh = await api("GET", "/api/state").catch(() => null);
+    if (fresh && fresh.startedAt !== before) return location.reload();
+  }
+  button.disabled = false;
+  button.textContent = t("s.hubRestart");
+  toast(t("hubRestartTimeout"), true);
+};
+
+
+
+(async function boot() {
+  try {
+    [state, hubStatus, usage] = await Promise.all([api("GET", "/api/state"), api("GET", "/api/hub"), api("GET", "/api/usage")]);
+  } catch {
+    renderHubStatus(false);
+    return setTimeout(boot, 2000);
+  }
+  applyTheme(state.settings.theme, state.settings.palette);
+  if (rememberLanguage(state.settings.language)) return;
+  fillSettings(); render();
+  showTab(location.hash.slice(1));
+  setInterval(poll, 2000);
+  refreshCompactSize();
+  setInterval(refreshCompactSize, 5 * 60000);
+})();
+</script>
+</body>
+</html>

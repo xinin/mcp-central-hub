@@ -1,0 +1,448 @@
+"""The HTTP server: the MCP endpoints, the GUI and its JSON API."""
+
+import atexit
+import html
+import json
+import os
+import queue
+import re
+import shutil
+import signal
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from . import hub as hub_module
+from . import importer, inspector, integrations, oauth, secrets_store, sessions
+from .config_store import (STATE_DIR, config_path, load_config, load_profiles, load_settings, reveal_command, save_servers,
+                          save_settings, update_profiles, validate_servers)
+from .version import VERSION
+
+PACKAGE = Path(__file__).resolve().parent
+WEB = PACKAGE / "web"
+STARTED_AT = time.time()
+CALLBACK_TEXT = {
+    "en": {"ok": "Signed in", "fail": "Sign-in failed", "connected": "“{server}” is connected.", "back": "Back to MCP Hub"},
+    "de": {"ok": "Angemeldet", "fail": "Anmeldung fehlgeschlagen", "connected": "„{server}“ ist verbunden.", "back": "Zurück zum MCP Hub"},
+}
+
+
+
+hub = hub_module.Hub(load_config, load_settings, STATE_DIR, load_profiles)
+STATIC = {"/app.css": "text/css; charset=utf-8", "/i18n.js": "text/javascript; charset=utf-8"}
+MCP_PATH = re.compile(r"^/(?:p/([^/]+)/)?mcp(?:/(compact))?$")
+
+
+
+
+def sync_hub_in_background():
+    threading.Thread(target=hub.sync, daemon=True).start()
+
+
+def bridge_info():
+    python = sys.executable if sys.platform == "win32" else shutil.which("python3") or sys.executable
+    return {"python": python, "script": str(PACKAGE / "bridge.py")}
+
+
+def restart():
+    time.sleep(0.5)
+    inspector.disconnect_all()
+    hub.close()
+    sys.stdout.flush()
+    # orig_argv keeps how the hub was started: `python3 app.py …` as well as `python3 -m mcp_hub …`.
+    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+
+
+class Server(ThreadingHTTPServer):
+    # SO_REUSEADDR on Windows lets a second hub bind a port that is already in use.
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        # HTTPServer.server_bind resolves the host name via getfqdn, which stalls for ~30 s on some macOS setups.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def send(self, payload, status=HTTPStatus.OK, content_type="application/json", headers=None):
+        body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.send_response(status)
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(length) or b"{}")
+
+    def query(self, name, default, cast=str):
+        try:
+            return cast(parse_qs(urlparse(self.path).query).get(name, [default])[0])
+        except ValueError:
+            return cast(default)
+
+    def rejected(self, write=False):
+        port = self.server.server_address[1]
+        hosts = (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}")
+        if self.headers.get("Host") not in hosts:
+            return HTTPStatus.FORBIDDEN, "Host not allowed"
+        origin = self.headers.get("Origin")
+        if origin and origin not in tuple(f"http://{host}" for host in hosts):
+            return HTTPStatus.FORBIDDEN, "Origin not allowed"
+        if write and self.path.startswith("/api/") and self.headers.get_content_type() != "application/json":
+            return HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type must be application/json"
+        return None
+
+    def do_GET(self):
+        if rejection := self.rejected():
+            return self.send({"error": rejection[1]}, rejection[0])
+        return self.get()
+
+    def do_PUT(self):
+        if rejection := self.rejected(write=True):
+            return self.send({"error": rejection[1]}, rejection[0])
+        try:
+            return self.put()
+        except json.JSONDecodeError as e:
+            return self.send({"error": f"Invalid JSON: {e}"}, HTTPStatus.BAD_REQUEST)
+
+    def do_POST(self):
+        if rejection := self.rejected(write=True):
+            return self.send({"error": rejection[1]}, rejection[0])
+        try:
+            return self.post()
+        except json.JSONDecodeError as e:
+            return self.send({"error": f"Invalid JSON: {e}"}, HTTPStatus.BAD_REQUEST)
+
+    def do_DELETE(self):
+        if rejection := self.rejected():
+            return self.send({"error": rejection[1]}, rejection[0])
+        return self.delete()
+
+    def state(self):
+        return {
+            "version": VERSION,
+            "configPath": str(config_path()),
+            "config": load_config(),
+            "settings": load_settings(),
+            "profiles": load_profiles(),
+            "bridge": bridge_info(),
+            "platform": sys.platform,
+            "startedAt": STARTED_AT,
+        }
+
+    def get(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            return self.send((WEB / "index.html").read_bytes(), content_type="text/html; charset=utf-8")
+        if path in STATIC:
+            return self.send((WEB / path.lstrip("/")).read_bytes(), content_type=STATIC[path])
+        if self.path == "/api/state":
+            return self.send(self.state())
+        if self.path == "/api/hub":
+            return self.send(hub.status())
+        if self.path == "/api/live":
+            return self.send(hub.live_clients())
+        if self.path == "/api/clients":
+            return self.send(hub.clients.snapshot())
+        if self.path == "/api/integrations":
+            return self.send(integrations.status(self.server.server_address[1]))
+        if self.path == "/api/compact":
+            full = json.dumps(hub.handle("tools/list", {})["tools"], ensure_ascii=False)
+            small = json.dumps(hub.handle("tools/list", {}, mode="compact")["tools"], ensure_ascii=False)
+            return self.send({"fullChars": len(full), "compactChars": len(small)})
+        if self.path == "/api/usage":
+            return self.send(hub.usage.snapshot())
+        if self.path.startswith("/api/hub/tools"):
+            tools = hub.tools(parse_qs(urlparse(self.path).query).get("name", [""])[0])
+            if tools is None:
+                return self.send({"error": "Server is not running in the hub"}, HTTPStatus.NOT_FOUND)
+            return self.send(tools)
+        if self.path.startswith("/api/hub/review"):
+            review = hub.review(self.query("name", ""))
+            if review is None:
+                return self.send({"error": "Server is not running in the hub"}, HTTPStatus.NOT_FOUND)
+            return self.send(review)
+        if self.path.startswith("/api/stats"):
+            days = self.query("days", "14", int)
+            return self.send(hub.calls.stats(max(1, min(days, 90))))
+        if self.path.startswith("/api/calls"):
+            limit = self.query("limit", "300", int)
+            return self.send(hub.calls.recent(min(limit, 1000)))
+        if match := MCP_PATH.match(self.path):
+            if "text/event-stream" not in self.headers.get("Accept", ""):
+                self.send_response(HTTPStatus.METHOD_NOT_ALLOWED)
+                self.send_header("Allow", "POST")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if not hub.clients.valid(self.headers.get("Mcp-Session-Id")):
+                return self.send({"error": "Unknown session"}, HTTPStatus.NOT_FOUND)
+            return self.event_stream(unquote(match.group(1)) if match.group(1) else None)
+        url = urlparse(self.path)
+        if url.path == "/oauth/callback":
+            return self.oauth_callback(parse_qs(url.query))
+        if url.path == "/api/inspect/log":
+            return self.send(inspector.log(self.query("name", ""), self.query("since", "0", float)))
+        self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def put(self):
+        data = self.body()
+        if self.path == "/api/servers":
+            servers = data.get("mcpServers")
+            if error := validate_servers(servers):
+                return self.send({"error": error}, HTTPStatus.BAD_REQUEST)
+            save_servers(servers)
+            sync_hub_in_background()
+            return self.send(self.state())
+        if self.path == "/api/settings":
+            save_settings(data)
+            sync_hub_in_background()
+            return self.send(self.state())
+        self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def post(self):
+        if match := MCP_PATH.match(self.path):
+            return self.mcp(unquote(match.group(1)) if match.group(1) else None, match.group(2))
+        if self.path.startswith("/api/integrations/"):
+            data, port = self.body(), self.server.server_address[1]
+            action = self.path.removeprefix("/api/integrations/")
+            try:
+                if action == "connect":
+                    url = f"http://127.0.0.1:{port}/mcp" + ("/compact" if data.get("compact") else "")
+                    integrations.connect(data.get("id", ""), url, port, bridge_info())
+                elif action == "disconnect":
+                    integrations.disconnect(data.get("id", ""), port)
+                elif action == "remove":
+                    integrations.remove(data.get("id", ""), data.get("names") or [])
+                elif action == "export":
+                    return self.send(integrations.export(data.get("id", ""), port))
+                else:
+                    return self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            except integrations.IntegrationError as e:
+                return self.send({"error": str(e)}, HTTPStatus.CONFLICT)
+            except OSError as e:
+                return self.send({"error": f"Could not write the client configuration: {e}"}, HTTPStatus.CONFLICT)
+            return self.send(integrations.status(port))
+        if self.path == "/api/reveal":
+            try:
+                subprocess.Popen(reveal_command(config_path()), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError as e:
+                return self.send({"error": f"Could not open the folder: {e}"}, HTTPStatus.CONFLICT)
+            return self.send({})
+        if self.path == "/api/hub/restart":
+            name = self.body().get("name", "")
+            if name not in hub.upstreams:
+                return self.send({"error": f"Unknown server: {name}"}, HTTPStatus.NOT_FOUND)
+            hub.reconnect(name)
+            return self.send({})
+        if self.path == "/api/hub/approve":
+            data = self.body()
+            if not isinstance(data.get("items"), dict):
+                return self.send({"error": "items must map each entry to the hash shown in the review"},
+                                 HTTPStatus.BAD_REQUEST)
+            approved = hub.approve(data.get("name", ""), data["items"])
+            if approved is None:
+                return self.send({"error": "Server is not running in the hub"}, HTTPStatus.NOT_FOUND)
+            return self.send({"approved": approved, "hub": hub.status()})
+        if self.path == "/api/restart":
+            threading.Thread(target=restart, daemon=True).start()
+            return self.send({"ok": True})
+        if self.path == "/api/profiles":
+            data = self.body()
+            if error := update_profiles(data.get("action"), data.get("name"), data.get("newName"), sync_hub_in_background,
+                                        access=data.get("access")):
+                return self.send({"error": error}, HTTPStatus.BAD_REQUEST)
+            return self.send(self.state())
+        if self.path in ("/api/oauth/start", "/api/oauth/logout"):
+            name = self.body().get("name", "")
+            entry = load_config()["mcpServers"].get(name)
+            if not entry or not entry.get("url"):
+                return self.send({"error": f"Not a remote server: {name}"}, HTTPStatus.NOT_FOUND)
+            if self.path.endswith("logout"):
+                oauth.logout(name)
+                hub.reconnect(name)
+                return self.send({})
+            try:
+                settings = {k: secrets_store.resolve_value(v) for k, v in (entry.get("oauth") or {}).items()}
+                url = oauth.start(name, secrets_store.resolve_value(entry["url"]), self.redirect_uri(), hub.challenge(name), settings)
+            except (oauth.OAuthError, secrets_store.SecretError) as e:
+                return self.send({"error": str(e)}, HTTPStatus.BAD_GATEWAY)
+            return self.send({"url": url})
+        if self.path == "/api/import/parse":
+            try:
+                result = importer.parse(self.body().get("text", ""), self.server.server_address[1])
+            except importer.ImportError_ as e:
+                return self.send({"error": str(e)}, HTTPStatus.BAD_REQUEST)
+            result["existing"] = sorted(set(result["servers"]) & set(load_config()["mcpServers"]))
+            return self.send(result)
+        if self.path == "/api/secrets":
+            data = self.body()
+            try:
+                return self.send({"ref": secrets_store.store_keychain(data.get("name", ""), data.get("value", ""))})
+            except secrets_store.SecretError as e:
+                return self.send({"error": str(e)}, HTTPStatus.BAD_REQUEST)
+        if self.path.startswith("/api/inspect/"):
+            return self.inspect(self.path.removeprefix("/api/inspect/"))
+        self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def redirect_uri(self):
+        return f"http://127.0.0.1:{self.server.server_address[1]}/oauth/callback"
+
+    def oauth_callback(self, query):
+        error = query.get("error_description", query.get("error", [""]))[0]
+        server = None
+        if not error:
+            try:
+                server = oauth.finish(query.get("state", [""])[0], query.get("code", [""])[0])
+                hub.reconnect(server)
+            except (oauth.OAuthError, secrets_store.SecretError) as e:
+                error = str(e)
+        language = load_settings()["language"]
+        if language not in CALLBACK_TEXT:
+            language = "de" if self.headers.get("Accept-Language", "").lower().startswith("de") else "en"
+        words = CALLBACK_TEXT[language]
+        title = words["fail"] if error else words["ok"]
+        text = error or words["connected"].format(server=server)
+        message = json.dumps({"type": "mcp-hub-oauth", "server": server, "error": error or None}).replace("<", "\\u003c")
+        page = f"""<!doctype html><html lang="{language}"><meta charset="utf-8"><title>{title} · MCP Hub</title>
+<style>:root{{--bg:#f6f6f4;--ink:#1c1c1a;--muted:#6b6b66;--tone:{"#c0362c" if error else "#1f8a4c"}}}@media (prefers-color-scheme:dark){{:root{{--bg:#141413;--ink:#ecebe6;--muted:#9a998f;--tone:{"#ff7366" if error else "#4cc27f"}}}}}body{{margin:0;min-height:100vh;display:grid;place-items:center;font:14px/1.45 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--ink)}}main{{max-width:420px;padding:24px;text-align:center;display:grid;gap:14px}}h1{{font-size:16px;margin:0;color:var(--tone)}}p{{margin:0;color:var(--muted)}}a{{color:var(--ink);text-underline-offset:3px}}</style>
+<main><h1>{title}</h1><p>{html.escape(text)}</p><a href="/">{words["back"]}</a></main>
+<script>if (window.opener) {{ window.opener.postMessage({message}, location.origin); {"" if error else "setTimeout(() => window.close(), 1200);"} }}</script></html>"""
+        self.send(page.encode(), HTTPStatus.BAD_REQUEST if error else HTTPStatus.OK, "text/html; charset=utf-8")
+
+    def event_stream(self, profile=None):
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        session_id = self.headers.get("Mcp-Session-Id")
+        client = hub.clients.lookup(session_id, self.headers.get("User-Agent", ""))
+        listener = hub.subscribe(f"{client} · {profile}" if profile else client)
+        hub.clients.stream(session_id, 1)
+        try:
+            while True:
+                try:
+                    message = listener.get(timeout=25)
+                    self.wfile.write(f"event: message\ndata: {json.dumps(message)}\n\n".encode())
+                except queue.Empty:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            hub.unsubscribe(listener)
+            hub.clients.stream(session_id, -1)
+
+    def mcp(self, profile=None, mode=None):
+        try:
+            message = self.body()
+        except json.JSONDecodeError:
+            return self.send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+                             HTTPStatus.BAD_REQUEST)
+        if not isinstance(message, dict) or "method" not in message or "id" not in message:
+            self.send_response(HTTPStatus.ACCEPTED)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        reply = {"jsonrpc": "2.0", "id": message["id"]}
+        user_agent = self.headers.get("User-Agent", "")
+        headers = {}
+        if message["method"] != "initialize" and not hub.clients.valid(self.headers.get("Mcp-Session-Id")):
+            return self.send({"jsonrpc": "2.0", "id": message["id"],
+                              "error": {"code": -32001, "message": "Unknown session, please initialize again"}},
+                             HTTPStatus.NOT_FOUND)
+        if message["method"] == "initialize":
+            client_info = (message.get("params") or {}).get("clientInfo")
+            headers["Mcp-Session-Id"] = hub.clients.register(client_info, user_agent, profile, mode)
+            client = hub.clients.lookup(headers["Mcp-Session-Id"], user_agent)
+        else:
+            session_id = self.headers.get("Mcp-Session-Id")
+            hub.clients.touch(session_id, message["method"] in ("tools/call", "prompts/get", "resources/read"))
+            client = hub.clients.lookup(session_id, user_agent)
+        if profile:
+            client = f"{client} · {profile}"
+        try:
+            reply["result"] = hub.handle(message["method"], message.get("params"), client, profile, mode)
+        except hub_module.JsonRpcError as e:
+            reply["error"] = {"code": e.code, "message": str(e)}
+        except Exception as e:
+            reply["error"] = {"code": -32603, "message": f"Internal error: {e}"}
+        self.send(reply, headers=headers)
+
+    def delete(self):
+        if MCP_PATH.match(self.path):
+            hub.clients.end(self.headers.get("Mcp-Session-Id"))
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.end_headers()
+            return
+        self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def inspect(self, action):
+        data = self.body()
+        name = data.get("name", "")
+        try:
+            if action == "connect":
+                entry = load_config()["mcpServers"].get(name)
+                if not entry:
+                    return self.send({"error": f"Unknown server: {name}"}, HTTPStatus.NOT_FOUND)
+                return self.send(inspector.connect(name, entry, load_settings()["passEnvironment"]))
+            if action == "call":
+                return self.send({"result": inspector.call(name, data["method"], data.get("params"))})
+            if action == "disconnect":
+                inspector.disconnect(name)
+                return self.send({})
+        except sessions.RpcError as e:
+            return self.send({"error": str(e)}, HTTPStatus.BAD_GATEWAY)
+        except OSError as e:
+            return self.send({"error": f"Start failed: {e}"}, HTTPStatus.BAD_GATEWAY)
+        self.send({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+
+def option(name, default=None):
+    if name in sys.argv[1:-1]:
+        return sys.argv[sys.argv.index(name) + 1]
+    return default
+
+
+def bind(port, attempts=20):
+    for attempt in range(attempts):
+        try:
+            return Server(("127.0.0.1", port), Handler)
+        except OSError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.5)
+
+
+def main():
+    if log := option("--log"):
+        Path(log).parent.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(log, "a", buffering=1, encoding="utf-8")
+    port = int(option("--port", os.environ.get("PORT", 4747)))
+    STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    server = bind(port)
+    atexit.register(inspector.disconnect_all)
+    atexit.register(hub.close)
+    sync_hub_in_background()
+    hub.supervise_in_background()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    print(f"MCP Hub v{VERSION} running at http://127.0.0.1:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        sys.exit(0)

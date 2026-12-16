@@ -11,7 +11,7 @@
 <body>
 <header>
   <div class="bar">
-    <h1>MCP Hub <span class="version" id="version"></span><span class="chip warn update-chip" id="restartChip" hidden data-i18n="s.restartNeeded">Neustart nötig</span></h1>
+    <h1><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M8 10h6M8 16h6M8 22h6M18 16h6" stroke-width="2.4" stroke-linecap="round"/><path d="M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6" stroke-width="2" fill="none"/></svg>MCP Hub <span class="version" id="version"></span><span class="chip warn update-chip" id="restartChip" hidden data-i18n="s.restartNeeded">Neustart nötig</span></h1>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">…</span></div>
     <nav class="line-tabs" id="tabs">
       <button data-tab="servers" class="active" data-i18n="s.tabServers">Server</button>
@@ -512,6 +512,7 @@ function renderProfiles() {
   const dirty = profileDirty();
   const label = $("#profileLabel");
   label.textContent = current || t(names.length ? "noProfile" : "noProfileYet");
+  $(".bar .profile").style.visibility = !names.length && !Object.keys(servers()).length ? "hidden" : "";
   label.classList.toggle("none", !current);
   $("#profileDot").hidden = !dirty;
   const picker = $("#profilePicker");
@@ -820,12 +821,15 @@ function renderHubStatus(reachable = true) {
   const auth = entries.filter(h => h.state === "auth").length;
   const starting = entries.length - running.length - failed - auth;
   const tools = running.reduce((sum, h) => sum + h.tools, 0);
-  const dot = !reachable || (entries.length && !running.length) ? "bad" : failed || starting || auth ? "warn" : "ok";
+  const dot = !reachable || (entries.length && !running.length) ? "bad" : !entries.length ? "" : failed || starting || auth ? "warn" : "ok";
   $("#dot").className = `dot ${dot}`;
-  $("#statusText").textContent = !reachable ? t("hubUnreachable")
-    : !entries.length ? t("noActiveServers")
-    : t("statusSummary", { servers: running.length, tools }) + (failed ? ` · ${t("withErrors", { n: failed })}` : "") + (starting ? ` · ${t("startingN", { n: starting })}` : "") + (auth ? ` · ${t("awaitingAuth", { n: auth })}` : "")
-      + (live.length ? ` · ${t("clientsN", { n: live.length })}` : "");
+  const count = (n, key) => el("span", {}, el("b", { textContent: n }), " " + t(key, { n }));
+  const note = (text, tone) => el("span", { className: tone, textContent: text });
+  $("#statusText").replaceChildren(...(!reachable ? [note(t("hubUnreachable"), "bad")]
+    : !entries.length ? [note(t(Object.keys(servers()).length ? "noActiveServers" : "noServersShort"))]
+    : [count(running.length, "unitServers"), count(tools, "unitTools"), live.length ? count(live.length, "unitClients") : null,
+      failed ? note(t("withErrors", { n: failed }), "bad") : null, starting ? note(t("startingN", { n: starting }), "warn") : null,
+      auth ? note(t("awaitingAuth", { n: auth }), "warn") : null].filter(Boolean)));
   const names = live.map(c => c.split(" · ").map((part, i) => i ? part : clientName(part)).join(" · "));
   $("#statusText").title = reachable && live.length ? `${t("liveTitle")}\n${names.join("\n")}` : "";
 }
@@ -861,6 +865,34 @@ function renderTagFilter() {
   if (tagFilter.size) bar.append(el("button", { type: "button", className: "tag-clear", textContent: t("tagFilterClear"), onclick: () => { tagFilter.clear(); renderList(); } }));
 }
 
+function serverDot(on, h) {
+  const state = !on ? "off" : !h ? "starting" : h.state === "error" && h.retryAt ? "starting" : h.state;
+  const cls = { running: "ok", error: "bad", auth: "warn", starting: "warn pulse" }[state] || "";
+  return el("span", { className: `sdot ${cls}`, title: t(`state.${state}`), ariaHidden: "true" });
+}
+
+function welcome() {
+  const sources = integrationList.filter(c => c.importable.length && !c.error).sort((a, b) => b.importable.length - a.importable.length);
+  const installed = integrationList.filter(c => c.installed && !c.error);
+  const waiting = installed.filter(c => !c.connected), connected = installed.filter(c => c.connected);
+  const step = (n, title, text, ...actions) => el("li", { className: "step" },
+    el("span", { className: "step-n", textContent: n }),
+    el("div", { className: "step-text" }, el("b", { textContent: title }), el("span", { className: "hint", textContent: text })),
+    el("div", { className: "step-actions" }, ...actions));
+  const button = (label, onclick, primary) => el("button", { type: "button", className: "btn" + (primary ? " primary" : ""), textContent: label, onclick });
+  return el("div", { className: "welcome" },
+    el("h2", { textContent: t("welcomeTitle") }),
+    el("p", { className: "hint", textContent: t("welcomeText") }),
+    el("ol", { className: "steps" },
+      step("1", t("welcomeImport"), sources.length ? t("welcomeImportFound") : t("welcomeImportNone"),
+        ...sources.map((c, i) => button(`${c.name} · ${c.importable.length}`, () => openImport(c.id), !i)),
+        button(t(sources.length ? "welcomePasteShort" : "welcomePaste"), () => openImport(), !sources.length),
+        button(t("welcomeAdd"), () => $("#addBtn").click())),
+      step("2", t("welcomeConnect"), !installed.length ? t("welcomeConnectNone")
+        : (waiting.length ? t("welcomeConnectFound", { list: waiting.map(c => c.name).join(", ") }) : "") + (connected.length ? (waiting.length ? " " : "") + t("welcomeConnected", { list: connected.map(c => c.name).join(", ") }) : ""),
+        button(t("s.connectClients"), () => { showTab("settings"); showSettingsSection("clients"); }))));
+}
+
 function renderList() {
   renderTagFilter();
   const q = $("#filter").value.trim().toLowerCase();
@@ -878,7 +910,8 @@ function renderList() {
   const focus = active && { name: active.closest(".row")?.dataset.name, control: active.matches("input") ? "input" : active.matches(".dots") ? ".dots" : null };
   list.replaceChildren();
   if (!entries.length) {
-    list.innerHTML = `<div class="empty">${t(q ? "noMatches" : "noServers")}</div>`;
+    if (!q && !tagFilter.size && !Object.keys(servers()).length) list.append(welcome());
+    else list.innerHTML = `<div class="empty">${t("noMatches")}</div>`;
     return;
   }
   for (const [name, s] of entries) {
@@ -887,13 +920,14 @@ function renderList() {
     row.className = "row" + (on ? "" : " off");
     row.dataset.name = name;
     row.innerHTML = `
-      <label class="switch" title="${t(on ? "disable" : "enable")}"><input type="checkbox" ${on ? "checked" : ""}><span></span></label>
-      <div style="min-width:0">
+      <div class="srv">
         <div class="name"></div>
         <div class="purpose"></div>
         <div class="cmd"></div>
         <div class="meta"></div>
       </div>
+      <div class="figs"></div>
+      <label class="switch" title="${t(on ? "disable" : "enable")}"><input type="checkbox" ${on ? "checked" : ""}><span></span></label>
       <div class="actions">
         <button class="btn ghost dots" aria-label="${t("options")}" aria-haspopup="menu" aria-expanded="false">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
@@ -909,7 +943,7 @@ function renderList() {
           <button role="menuitem" class="danger" data-act="del">${t("delete")}</button>
         </div>
       </div>`;
-    $(".name", row).textContent = name;
+    $(".name", row).replaceChildren(serverDot(on, hubStatus[name]), name);
     for (const tag of s.tags || []) {
       $(".name", row).append(el("button", {
         type: "button", className: "tag-chip small", textContent: tag, ariaPressed: String(tagFilter.has(tagKey(tag))),
@@ -933,9 +967,7 @@ function renderList() {
       meta.append(el("button", { className: "chip warn", textContent: t("signInRequired"), title: t("signInTitle"), onclick: () => startOAuth(name) }));
     } else if (on && h) {
       const retrying = h.state === "error" && h.retryAt;
-      const text = h.state === "running" ? t("hubTools", { n: h.tools }) + (h.prompts ? `, ${h.prompts} Prompts` : "") + (h.resources ? `, ${h.resources} Resources` : "")
-        : t(retrying ? "hubRetrying" : h.state === "error" ? (h.gaveUp ? "hubGaveUp" : "hubError") : "hubStarting");
-      meta.append(el("span", { className: "chip " + (retrying ? "wait" : { running: "ok", error: "bad" }[h.state] || "wait"), textContent: text, title: fromBackend(h.error) || "", style: "cursor:default" }));
+      if (h.state !== "running") meta.append(el("span", { className: "chip " + (retrying ? "wait" : h.state === "error" ? "bad" : "wait"), textContent: t(retrying ? "hubRetrying" : h.state === "error" ? (h.gaveUp ? "hubGaveUp" : "hubError") : "hubStarting"), title: fromBackend(h.error) || "", style: "cursor:default" }));
       if (h.state === "running" && h.restarts) {
         meta.append(el("span", { className: "chip warn", textContent: t("hubRestarted", { n: h.restarts }), title: fromBackend(h.lastError) || "", style: "cursor:default" }));
       }
@@ -963,11 +995,13 @@ function renderList() {
       }));
     }
     const u = usage[name];
-    meta.append(el("span", {
-      className: "chip", style: "cursor:default",
-      textContent: u ? t("usedTimes", { n: u.count, ago: ago(u.last) }) : t("neverUsed"),
-      title: u ? t("lastUsed", { date: new Date(u.last * 1000).toLocaleString(LOCALE) }) : "",
-    }));
+    const reachable = h && (on ? h.state === "running" : h.onDemand);
+    const extra = reachable ? [h.prompts && `${h.prompts} Prompts`, h.resources && `${h.resources} Resources`].filter(Boolean).join(", ") : "";
+    $(".figs", row).replaceChildren(
+      el("div", { className: "fig", title: extra },
+        el("b", { textContent: reachable ? h.tools : "–" }), el("span", { textContent: t("figTools", { n: reachable ? h.tools : 0 }) })),
+      el("div", { className: "fig usage", title: u ? t("lastUsed", { date: new Date(u.last * 1000).toLocaleString(LOCALE) }) : "" },
+        el("b", { textContent: u ? ago(u.last) : "–" }), el("span", { textContent: u ? t("figCalls", { n: u.count }) : t("neverUsed") })));
     const envCount = Object.keys(s.env || {}).length;
     if (envCount) meta.append(Object.assign(document.createElement("span"), { className: "chip", textContent: `${envCount} env`, style: "cursor:default" }));
     if (h?.oauth?.signedIn) {
@@ -1942,8 +1976,11 @@ function renderResult(box, res, ms, request) {
 }
 
 
-const CLIENT_NAMES = { "claude-code": "Claude Code", "claude-ai": "Claude Desktop", "mcp-hub-inspector": "Inspector" };
-const clientName = c => CLIENT_NAMES[c] || (c.startsWith("local-agent-mode-") ? "Claude Desktop (Agent)" : fromBackend(c));
+const CLIENT_NAMES = { "claude-code": "Claude Code", "claude-ai": "Claude Desktop", "mcp-hub-inspector": "Inspector", "cursor-vscode": "Cursor", "windsurf-client": "Windsurf", "gemini-cli-mcp-client": "Gemini CLI" };
+const CLIENT_WORDS = { ai: "AI", cli: "CLI", ide: "IDE", mcp: "MCP", vscode: "VS Code", github: "GitHub" };
+const clientName = c => CLIENT_NAMES[c] || (c.startsWith("local-agent-mode-") ? "Claude Desktop (Agent)"
+  : /^[a-z0-9]+([-_][a-z0-9]+)*$/.test(c) ? c.replace(/[-_](mcp[-_])?client$/, "").split(/[-_]/).map(w => CLIENT_WORDS[w] || w[0].toUpperCase() + w.slice(1)).join(" ")
+  : fromBackend(c));
 let calls = [];
 
 function fillSelect(sel, values, allLabel, label = v => v) {
@@ -2013,13 +2050,14 @@ function renderStats() {
     return row;
   }));
   if (!s.servers.length) $("#statsServers").append(el("tr", {}, el("td", { colSpan: 7, className: "hint", textContent: t("noCallsYetDot") })));
+  const toolCell = x => el("td", { className: "name tool-cell", title: `${x.server}__${x.tool}` }, el("span", { textContent: x.tool }), el("small", { textContent: x.server }));
   $("#statsSlowest").replaceChildren(head(t("tool"), t("calls"), t("median"), "p95"), ...s.slowest.map(x => el("tr", {},
-    el("td", { className: "name", textContent: `${x.server}__${x.tool}`, title: `${x.server}__${x.tool}` }),
+    toolCell(x),
     el("td", { textContent: fmt.format(x.calls) }),
     el("td", { textContent: ms(x.median) }),
     el("td", { textContent: ms(x.p95) }))));
   $("#statsLargest").replaceChildren(head(t("tool"), t("calls"), t("median"), t("total")), ...s.largest.map(x => el("tr", {},
-    el("td", { className: "name", textContent: `${x.server}__${x.tool}`, title: `${x.server}__${x.tool}` }),
+    toolCell(x),
     el("td", { textContent: fmt.format(x.calls) }),
     el("td", { textContent: size(x.size), title: tokensTitle(x.size) }),
     el("td", { textContent: size(x.volume) }))));
@@ -2047,13 +2085,16 @@ function renderCalls() {
   const open = new Set([...document.querySelectorAll(".call[open]")].map(d => d.dataset.key));
   const box = $("#calls");
   if (!shown.length) return box.replaceChildren(el("div", { className: "empty", textContent: t(calls.length ? "noMatches" : "noHubCalls") }));
-  box.replaceChildren(...shown.map(c => {
+  let lastDay = null;
+  box.replaceChildren(...shown.flatMap(c => {
     const key = `${c.t}-${c.target}`;
     const d = new Date(c.t * 1000);
-    const today = d.toDateString() === new Date().toDateString();
-    const details = el("details", { className: "call", open: open.has(key) },
+    const day = d.toDateString();
+    const heading = day === lastDay ? [] : [el("div", { className: "day", textContent: dayLabel(d) })];
+    lastDay = day;
+    const details = el("details", { className: "call" + (c.ok ? "" : " err"), open: open.has(key) },
       el("summary", {},
-        el("span", { className: "when", textContent: (today ? "" : d.toLocaleDateString(LOCALE, { day: "2-digit", month: "2-digit" }) + " ") + d.toLocaleTimeString(LOCALE), title: d.toLocaleString(LOCALE) }),
+        el("span", { className: "when", textContent: d.toLocaleTimeString(LOCALE), title: d.toLocaleString(LOCALE) }),
         el("span", { className: "who", textContent: clientName(c.client), title: c.client }),
         el("span", { className: "what" }, el("b", { textContent: c.server }), ` · ${c.kind === "tool" ? "" : c.kind + " "}${c.target}`,
           c.leaks ? el("span", { className: "chip bad leak", textContent: t(c.redacted ? "leakRedacted" : "leakChip"), title: c.leaks.map(leakText).join("\n") }) : null),
@@ -2065,8 +2106,14 @@ function renderCalls() {
         c.args && c.args !== "{}" ? el("div", {}, el("div", { className: "lbl", textContent: t("arguments") }), el("pre", { textContent: prettyMaybe(c.args) })) : null,
         el("div", {}, el("div", { className: "lbl", textContent: c.ok ? t("responseStart") : t("error") }), el("pre", { textContent: prettyMaybe(c.ok ? c.result : fromBackend(c.result)) || t("empty") }))));
     details.dataset.key = key;
-    return details;
+    return [...heading, details];
   }));
+}
+
+function dayLabel(d) {
+  const days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86400000);
+  const text = days < 2 ? relative.format(-days, "day") : d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+  return text[0].toLocaleUpperCase(LOCALE) + text.slice(1);
 }
 for (const id of ["#callServer", "#callClient", "#callErrors", "#callLeaks"]) $(id).onchange = renderCalls;
 function leakText(f) { return `${t(`leak_${f.kind}`)} ${t(f.where === "args" ? "inArgs" : "inResult")}`; }
@@ -2088,7 +2135,8 @@ async function refreshClients() {
 function renderClients() {
   $("#clientCount").textContent = clients.length ? t("clientsN", { n: clients.length }) : "";
   const box = $("#clients");
-  if (!clients.length) return box.replaceChildren(el("div", { className: "empty", textContent: t("noClients") }));
+  if (!clients.length) return box.replaceChildren(el("div", { className: "empty" }, el("p", { textContent: t("noClients") }),
+    el("button", { type: "button", className: "btn", textContent: t("s.connectClients"), onclick: () => { showTab("settings"); showSettingsSection("clients"); } })));
   box.replaceChildren(...clients.map(c => {
     const idle = !c.streams && Date.now() / 1000 - c.lastSeen > IDLE_AFTER;
     const label = c.profile ? `${c.name} · ${c.profile}` : c.name;
@@ -2252,6 +2300,7 @@ $("#hubRestart").onclick = async () => {
   if (rememberLanguage(state.settings.language)) return;
   fillSettings(); render();
   showTab(location.hash.slice(1));
+  if (!Object.keys(servers()).length) refreshIntegrations().then(renderList);
   setInterval(poll, 2000);
   refreshCompactSize();
   setInterval(refreshCompactSize, 5 * 60000);

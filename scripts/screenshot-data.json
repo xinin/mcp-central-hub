@@ -3,7 +3,7 @@
     "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Projects"], "description": "Read and write files in ~/Projects", "tags": ["files"] },
     "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"], "description": "Browser automation: navigate, click, screenshot", "tags": ["frontend", "testing"] },
     "sentry": { "type": "http", "url": "https://mcp.sentry.dev/mcp", "description": "Issues, stack traces and releases", "tags": ["monitoring"] },
-    "grafana": { "command": "uvx", "args": ["mcp-grafana"], "env": { "GRAFANA_URL": "http://localhost:3000" }, "description": "Dashboards, Prometheus and Loki queries, alerts", "tags": ["monitoring"] },
+    "grafana": { "command": "uvx", "args": ["mcp-grafana"], "env": { "GRAFANA_URL": "http://localhost:3000", "GRAFANA_SERVICE_ACCOUNT_TOKEN": "${keychain:grafana/token}" }, "description": "Dashboards, Prometheus and Loki queries, alerts", "tags": ["monitoring"] },
     "postgres": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres", "postgresql://localhost/app"], "description": "Query the local app database", "tags": ["database"], "disabledTools": ["write_query"] },
     "memory": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"], "description": "Knowledge graph that persists across sessions", "tags": ["knowledge"] },
     "linear": { "type": "http", "url": "https://mcp.linear.app/mcp", "description": "Issues, projects and cycles", "tags": ["devops"] }

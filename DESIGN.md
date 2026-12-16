@@ -62,8 +62,9 @@ typography:
     fontFamily: "ui-monospace, SF Mono, Menlo, monospace"
     fontSize: "12.5px"
   chip:
-    fontFamily: "ui-monospace, SF Mono, Menlo, monospace"
+    fontFamily: "-apple-system, system-ui, sans-serif"
     fontSize: "11.5px"
+    fontWeight: 500
 rounded:
   check: "4px"
   item: "6px"
@@ -127,7 +128,7 @@ components:
 
 A calm control center you open in passing and understand in seconds. The surface is restrained and warm gray, content sits in clear lists, and color almost always carries meaning: green means “running” or “primary action”, orange “deviating”, red “error”. Everything else lives behind a ⋯ menu or a list, not out on the surface.
 
-The density is that of a tool, not a marketing page: 14 px base type, technical values in monospace, status as small chips. Light and dark schemes are equal and follow the system setting unless “Appearance” in the settings pins one; the dark scheme is the everyday one, next to terminal and editor.
+The density is that of a tool, not a marketing page: 14 px base type, technical values in monospace, figures in aligned columns, exceptions as small chips. The server list reads like a patch panel: an indicator light on the left, the figures in fixed columns, the switch on the right. Light and dark schemes are equal and follow the system setting unless “Appearance” in the settings pins one; the dark scheme is the everyday one, next to terminal and editor.
 
 There are no native operating-system controls. Selects, checkboxes and menus are custom components so they look and behave the same in both schemes.
 
@@ -136,7 +137,7 @@ There are no native operating-system controls. Selects, checkboxes and menus are
 - Flat: depth through surface tones, shadows only on floating elements
 - Related controls as a FieldGroup with a shared border
 - Secondary actions behind ⋯ menus, choices through custom listboxes
-- System font for text, monospace for commands, URLs, names and chips
+- System font for text and chips, monospace for commands, URLs and tool names
 
 ## Colors
 
@@ -144,7 +145,7 @@ Neutral, slightly warm grays with a single accent; every color outside the grays
 
 ### Primary
 - **Switch Green** (`accent`, dark `accent-dark`): primary buttons, checkboxes, focus rings (mixed at 40–50 %). Text on green uses `on-accent`.
-- **Active** (`active`): switched-on switches and “available” chips (`Hub: n tools`, active profile, update). Follows the accent hue of the color scheme; in Default it equals the accent.
+- **Active** (`active`): switched-on switches and “available” chips (on-demand servers, active profile). Follows the accent hue of the color scheme; in Default it equals the accent.
 
 ### Neutral
 - **Workshop Gray** (`bg`): page background and header.
@@ -179,21 +180,22 @@ Besides Default there are five schemes: Slate (cool gray, blue accent, after pru
 **Character:** The system font makes the tool feel like part of the operating system; monospace marks everything you might copy or put into a configuration.
 
 ### Hierarchy
-- **Title** (650, 16 px, −0.01em): product name in the header.
+- **Title** (650, 16 px, −0.01em): product name in the header, after the 22 px mark (the favicon glyph on an `accent` tile).
 - **KPI** (600, 24 px, −0.02em, tabular figures): values in the statistics tiles.
 - **Item Name** (600, 15.5 px, −0.01em): server names in the list.
 - **Section** (600, 14 px): headings in cards and dialog headers.
 - **Body** (400, 14 px, 1.45): running text and controls.
 - **Label** (400, 12.5–13 px, muted): field labels with a bold term, hints, descriptions.
 - **Mono** (12–12.5 px): commands, URLs, tool names, code fragments.
-- **Chip** (mono, 11.5 px): status and counter chips.
+- **Figure** (600, 16 px, tabular figures) over a 12 px `muted` unit: tool counts in the server list.
+- **Chip** (500, 11.5 px): status and counter chips; they are words, not something to copy, so they are not mono.
 
 ### Named Rules
 **The Copyable Is Mono Rule.** Anything that belongs in a configuration, a terminal or a URL bar is set in monospace; descriptions never are.
 
 ## Layout
 
-A centered column, at most 1040 px wide with a 20 px margin. Above it, a sticky header: product name, hub status and profile picker in the first row, the tabs (Servers, Log, Inspector, Settings) on its bottom edge. Below 600 px the status moves to its own row. Below the header, each tab has a toolbar (filter, sort, + menu) above a list or cards.
+A centered column, at most 1040 px wide with a 20 px margin. Above it, a sticky header: mark and product name, the hub readout and the profile picker in the first row, the tabs (Servers, Log, Inspector, Settings) on its bottom edge. Below 600 px the status moves to its own row. Below the header, each tab has a toolbar (filter, sort, + menu) above a list or cards.
 
 Spacing follows a small grid: 6 px inside field groups, 8 px between controls in a toolbar, 14 px between fields in dialogs and cards, 16–24 px between cards and sections. Below 760 px the inspector collapses to one column and the log hides secondary columns; below 640 px two-column forms stack.
 
@@ -253,11 +255,27 @@ Replaces every native select.
 - **Daily columns:** at most 24 px wide, 4 px rounded on top, square on the baseline; errors stacked on top of successful calls with a 2 px gap. A dashed line marks the maximum, labeled on the right. Legend at the top right of the chart. On hover the column lifts in Keycap and the tooltip (Ink on Workshop Gray, inverted) shows date, calls and errors.
 - **Tables:** right-aligned tabular figures, names in monospace, Seam dividers; the server table shows the share as a thin bar in `series`, a click on a row filters the log.
 
+### Hub readout
+- In the header after a status dot: counts as a bold `ink` number with a `muted` unit (“6 servers”, “46 tools”, “3 clients”), 14 px apart, no separators. Problems follow in their status color (“1 awaiting sign-in”, “2 with errors”). Wraps only between items.
+
+### Server row (Signature Component)
+- Grid: identity | figures | switch | ⋯. Identity holds the name with its tags, the description, the command in mono and, only when there is something to report, a line of chips (errors, sign-in, held tools, disabled tools, env, OAuth). Running state and usage are not chips.
+- **Indicator light:** 8 px dot in its own 20 px gutter left of the name, with a 3 px halo of its own color at 20 %. Signal Green running, Signal Orange starting (blinking, the only ambient motion; still under reduced motion) or awaiting sign-in, Signal Red error; a hollow `muted` ring when switched off. The state name is its tooltip.
+- **Figures:** right-aligned columns: tools (Figure type) and last use (13 px / 500) with the call count below. “–” when there is nothing to show. Below 600 px they become one line under the identity.
+- Switched-off rows fade text and figures to 45 %.
+
+### Log
+- Grouped by day under a 12.5 px `muted` heading (Today, Yesterday, then weekday and date). Successful calls say “OK” in `muted`; only failures carry color: Signal Red status text and a 3 px red edge on the left of the row.
+
+### Welcome
+- Shown in the server list while there are no servers. Title (16 px / 650), one muted sentence, then numbered steps divided by Seams: a 24 px number on Keycap, the step's name bold, a muted hint and its buttons. The steps name what the hub found (clients with servers to import, clients not yet connected). One primary button at most: the largest import source, or “Paste” when there is none.
+- Header meanwhile: a gray dot and “no servers yet”; the profile picker keeps its space but stays invisible until there is something to save.
+
 ### Menus
 - Same popover as the listbox; items without check marks, destructive items in Signal Red after a divider. The trigger is a ghost button with ⋯ or an icon button.
 
 ### Chips
-- Pill, mono 11.5 px, Keycap fill, `muted` text. Status color only in the text: green “Hub: 18 tools”, orange “2 tools disabled”, red “Hub: error”. Clickable only when they open an action.
+- Pill, 11.5 px / 500, Keycap fill, `muted` text. Status color only in the text: orange “2 tools disabled”, red “Hub: error”, green only for on-demand servers. Clickable only when they open an action.
 
 ### Cards / Containers
 - **Corner Style:** 10 px; **Background:** Console; **Border:** 1 px Seam; **Internal Padding:** 18 px × 20 px; no shadows. Lists are cards with 1 px seams between rows.
@@ -266,7 +284,7 @@ Replaces every native select.
 - Main tabs: text tabs sitting on the header’s bottom seam, 22 px apart, `muted`; the active tab is `ink` with a 2 px `ink` underline that covers the seam.
 - Tabs inside a card (the connect snippets) use the same text tabs on a 1 px Seam line.
 - Keyboard focus on text tabs: a 2 px ring in Switch Green at 50 % around the label, 6 px radius, with a little room on both sides; it ends above the underline. Only phones let the tab row scroll sideways.
-- Settings: a vertical list of topics (Clients, Server, Updates, Interface) on the left, the selected topic’s cards on the right; on phones the list becomes a row above. The active topic sits on Keycap.
+- Settings: a vertical list of topics (Clients, Server, Interface) on the left, the selected topic’s cards on the right; on phones the list becomes a row above. The active topic sits on Keycap.
 - Small mode switches (Inspector: tools, prompts, resources): segmented tabs in a Keycap (8 px radius, 3 px inner padding); the active tab is Console with the “Raised” shadow, the others `muted`.
 
 ## Do's and Don'ts

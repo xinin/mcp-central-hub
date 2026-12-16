@@ -65,7 +65,7 @@ One concern per commit, with an imperative subject under 72 characters and a git
 The version lives only in `pyproject.toml`; it shows in the GUI and in the hub’s `serverInfo`.
 
 1. Bump `version` in `pyproject.toml`.
-2. If the interface changed, run `uv run scripts/screenshots.py` to refresh the images in `docs/`, and look at them.
+2. If the interface changed, refresh the README images in `docs/` with `uv run scripts/screenshots.py` (or any Python with `pip install playwright`), and look at them. The script uses example data and fake client files, never your own configuration, and needs Google Chrome or `playwright install chromium`.
 3. Commit as `🔖 release: v<version>` and tag it `v<version>`.
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

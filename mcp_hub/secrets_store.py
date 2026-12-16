@@ -105,7 +105,7 @@ def _keychain_write(name, value):
             raise SecretError("security could not save the value in the keychain") from None
         return
     for part, chunk in enumerate(chunks):
-        _run(["secret-tool", "store", "--label", f"MCP Hub: {name}", "service", _service(name, part), "account", ACCOUNT],
+        _run(["secret-tool", "store", "--label", f"MCP CentralHub: {name}", "service", _service(name, part), "account", ACCOUNT],
              chunk)
 
 

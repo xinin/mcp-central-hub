@@ -13,7 +13,7 @@ from . import net, secrets_store
 from .version import VERSION
 
 USER_AGENT = f"mcp-hub/{VERSION}"
-CLIENT_NAME = "MCP Hub"
+CLIENT_NAME = "MCP CentralHub"
 REFRESH_MARGIN = 60
 
 _pending = {}

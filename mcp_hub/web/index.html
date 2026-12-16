@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MCP Hub</title>
+<title>MCP CentralHub</title>
 <script>try { const theme = localStorage.getItem("theme"), palette = localStorage.getItem("palette"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; if (palette && palette !== "default") document.documentElement.dataset.palette = palette; } catch {}</script>
 <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f8a4c'/%3E%3Cpath d='M8 10h6M8 16h6M8 22h6M18 16h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
@@ -11,12 +11,12 @@
 <body>
 <header>
   <div class="bar">
-    <h1><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M8 10h6M8 16h6M8 22h6M18 16h6" stroke-width="2.4" stroke-linecap="round"/><path d="M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6" stroke-width="2" fill="none"/></svg>MCP Hub <span class="version" id="version"></span><span class="chip warn update-chip" id="restartChip" hidden data-i18n="s.restartNeeded">Neustart nötig</span></h1>
+    <h1><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M8 10h6M8 16h6M8 22h6M18 16h6" stroke-width="2.4" stroke-linecap="round"/><path d="M14 10c3 0 2 6 4 6M14 22c3 0 2-6 4-6" stroke-width="2" fill="none"/></svg>MCP CentralHub <span class="version" id="version"></span><span class="chip warn update-chip" id="restartChip" hidden data-i18n="s.restartNeeded">Neustart nötig</span></h1>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">…</span></div>
     <nav class="line-tabs" id="tabs">
       <button data-tab="servers" class="active" data-i18n="s.tabServers">Server</button>
       <button data-tab="log" data-i18n="s.tabLog">Protokoll</button>
-      <button data-tab="clients">Clients</button>
+      <button data-tab="clients" data-i18n="clients">Clients</button>
       <button data-tab="inspector">Inspector</button>
       <button data-tab="settings" data-i18n="s.tabSettings">Einstellungen</button>
     </nav>
@@ -211,6 +211,7 @@
               <option value="auto" data-i18n="s.languageAuto">Automatisch (Browser)</option>
               <option value="de">Deutsch</option>
               <option value="en">English</option>
+              <option value="es">Español</option>
             </select>
           </label>
           <label class="f"><span data-i18n="s.theme"><b>Darstellung</b></span>
@@ -225,7 +226,7 @@
               <label class="palette-opt" data-palette="default"><input type="radio" name="palette" value="default" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteDefault">Standard</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
@@ -234,7 +235,7 @@
               <label class="palette-opt" data-palette="slate"><input type="radio" name="palette" value="slate" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteSlate">Schiefer</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
@@ -243,7 +244,7 @@
               <label class="palette-opt" data-palette="graphite"><input type="radio" name="palette" value="graphite" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteGraphite">Graphit</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
@@ -252,7 +253,7 @@
               <label class="palette-opt" data-palette="lavender"><input type="radio" name="palette" value="lavender" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteLavender">Lavendel</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
@@ -261,7 +262,7 @@
               <label class="palette-opt" data-palette="coffee"><input type="radio" name="palette" value="coffee" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteCoffee">Kaffee</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>
@@ -270,7 +271,7 @@
               <label class="palette-opt" data-palette="teal"><input type="radio" name="palette" value="teal" form="settingsForm">
                 <span class="pv">
                   <span class="pv-name" data-i18n="s.paletteTeal">Petrol</span>
-                  <span class="pv-tabs" aria-hidden="true"><span class="on">Server</span><span>Clients</span></span>
+                  <span class="pv-tabs" aria-hidden="true"><span class="on" data-i18n="s.tabServers">Server</span><span data-i18n="clients">Clients</span></span>
                   <span class="pv-field" aria-hidden="true"><span>Tools</span> 257</span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-switch"></span>grafana<span class="pv-dots"><i class="ok"></i><i class="warn"></i><i class="bad"></i></span></span>
                   <span class="pv-row" aria-hidden="true"><span class="pv-btn" data-i18n="s.save">Speichern</span><span class="pv-muted">12 ms</span></span>

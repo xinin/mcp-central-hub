@@ -1,5 +1,5 @@
 ---
-name: MCP Hub
+name: MCP CentralHub
 description: A local control panel for all MCP servers
 colors:
   accent: "#1f8a4c"
@@ -120,7 +120,7 @@ components:
     padding: "18px 20px"
 ---
 
-# Design System: MCP Hub
+# Design System: MCP CentralHub
 
 ## Overview
 
@@ -296,7 +296,7 @@ Replaces every native select.
 - **Do** add new colors as a token pair on `:root`, light and dark.
 - **Do** show fields in dialogs and cards in the Well (`field`) so they stand out.
 - **Do** check chart colors with the dataviz validator for both schemes before using them.
-- **Do** keep every interface string in the translation dictionary in German and English.
+- **Do** keep every interface string in the translation dictionary in German, English and Spanish.
 
 ### Don't:
 - **Don't** leave native `<select>`, checkboxes or browser focus rings visible.

@@ -1,4 +1,4 @@
-# Contributing to MCP Hub
+# Contributing to MCP CentralHub
 
 Bug reports, ideas and pull requests are welcome.
 
@@ -54,7 +54,7 @@ The tests start their own hub with a temporary configuration and never touch you
 - **Changes take effect immediately.** Saving syncs the hub, and clients are notified with `list_changed`.
 - **Match the surrounding code.** Add a comment only when it prevents a likely mistake. No comments in the files under `web/`, since they are shipped to the browser.
 - **English messages.** Errors from the hub, its API and the bridge are in English, because agents read them too.
-- **Interface:** follow [DESIGN.md](DESIGN.md). Every visible text goes into `web/i18n.js` in English and German. Check changes in light and dark mode and in both languages.
+- **Interface:** follow [DESIGN.md](DESIGN.md). Every visible text goes into `web/i18n.js` in German, English and Spanish. Check changes in light and dark mode and in every language.
 
 ## Commits and pull requests
 

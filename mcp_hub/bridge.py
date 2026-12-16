@@ -102,10 +102,10 @@ def forward(message):
         except (OSError, ValueError) as e:
             if "id" in message:
                 write({"jsonrpc": "2.0", "id": message["id"],
-                       "error": {"code": -32000, "message": f"MCP Hub not reachable ({URL}): {e}"}})
+                       "error": {"code": -32000, "message": f"MCP CentralHub not reachable ({URL}): {e}"}})
             return
     if "id" in message:
-        write({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32000, "message": "Session with the MCP Hub expired"}})
+        write({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32000, "message": "Session with the MCP CentralHub expired"}})
 
 
 def listen(generation):

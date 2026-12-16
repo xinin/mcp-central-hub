@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start MCP Hub: `python3 app.py [--port N] [--log FILE]`, the same as `python3 -m mcp_hub`."""
+"""Start MCP CentralHub: `python3 app.py [--port N] [--log FILE]`, the same as `python3 -m mcp_hub`."""
 
 import sys
 from pathlib import Path

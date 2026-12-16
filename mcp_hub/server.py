@@ -28,8 +28,9 @@ PACKAGE = Path(__file__).resolve().parent
 WEB = PACKAGE / "web"
 STARTED_AT = time.time()
 CALLBACK_TEXT = {
-    "en": {"ok": "Signed in", "fail": "Sign-in failed", "connected": "“{server}” is connected.", "back": "Back to MCP Hub"},
-    "de": {"ok": "Angemeldet", "fail": "Anmeldung fehlgeschlagen", "connected": "„{server}“ ist verbunden.", "back": "Zurück zum MCP Hub"},
+    "en": {"ok": "Signed in", "fail": "Sign-in failed", "connected": "“{server}” is connected.", "back": "Back to MCP CentralHub"},
+    "de": {"ok": "Angemeldet", "fail": "Anmeldung fehlgeschlagen", "connected": "„{server}“ ist verbunden.", "back": "Zurück zum MCP CentralHub"},
+    "es": {"ok": "Sesión iniciada", "fail": "Falló el inicio de sesión", "connected": "“{server}” está conectado.", "back": "Volver a MCP CentralHub"},
 }
 
 
@@ -314,12 +315,13 @@ class Handler(BaseHTTPRequestHandler):
                 error = str(e)
         language = load_settings()["language"]
         if language not in CALLBACK_TEXT:
-            language = "de" if self.headers.get("Accept-Language", "").lower().startswith("de") else "en"
+            browser = self.headers.get("Accept-Language", "").lower()[:2]
+            language = browser if browser in CALLBACK_TEXT else "en"
         words = CALLBACK_TEXT[language]
         title = words["fail"] if error else words["ok"]
         text = error or words["connected"].format(server=server)
         message = json.dumps({"type": "mcp-hub-oauth", "server": server, "error": error or None}).replace("<", "\\u003c")
-        page = f"""<!doctype html><html lang="{language}"><meta charset="utf-8"><title>{title} · MCP Hub</title>
+        page = f"""<!doctype html><html lang="{language}"><meta charset="utf-8"><title>{title} · MCP CentralHub</title>
 <style>:root{{--bg:#f6f6f4;--ink:#1c1c1a;--muted:#6b6b66;--tone:{"#c0362c" if error else "#1f8a4c"}}}@media (prefers-color-scheme:dark){{:root{{--bg:#141413;--ink:#ecebe6;--muted:#9a998f;--tone:{"#ff7366" if error else "#4cc27f"}}}}}body{{margin:0;min-height:100vh;display:grid;place-items:center;font:14px/1.45 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--ink)}}main{{max-width:420px;padding:24px;text-align:center;display:grid;gap:14px}}h1{{font-size:16px;margin:0;color:var(--tone)}}p{{margin:0;color:var(--muted)}}a{{color:var(--ink);text-underline-offset:3px}}</style>
 <main><h1>{title}</h1><p>{html.escape(text)}</p><a href="/">{words["back"]}</a></main>
 <script>if (window.opener) {{ window.opener.postMessage({message}, location.origin); {"" if error else "setTimeout(() => window.close(), 1200);"} }}</script></html>"""
@@ -441,7 +443,7 @@ def main():
     sync_hub_in_background()
     hub.supervise_in_background()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    print(f"MCP Hub v{VERSION} running at http://127.0.0.1:{port}", flush=True)
+    print(f"MCP CentralHub v{VERSION} running at http://127.0.0.1:{port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

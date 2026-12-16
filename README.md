@@ -1,15 +1,15 @@
-# MCP Hub
+# MCP CentralHub
 
 **Set up your MCP servers once, use them in every client.**
 
-Every MCP client keeps its own list of servers. Add a server and you edit four config files; rotate a token and you hunt it down in all of them, usually in plain text. MCP Hub turns that around: it runs on your machine, keeps all your MCP servers in one place and serves them to Claude Code, Claude Desktop, Codex, Cursor, VS Code and Copilot through a single endpoint, `http://127.0.0.1:4747/mcp`.
+Every MCP client keeps its own list of servers. Add a server and you edit four config files; rotate a token and you hunt it down in all of them, usually in plain text. MCP CentralHub turns that around: it runs on your machine, keeps all your MCP servers in one place and serves them to Claude Code, Claude Desktop, Codex, Cursor, VS Code and Copilot through a single endpoint, `http://127.0.0.1:4747/mcp`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
   <img alt="The server list: each server with its tags, command, tool count, usage and an on/off switch" src="docs/screenshot-light.png">
 </picture>
 
-It needs nothing but Python 3.11+, only listens on `127.0.0.1`, and runs on macOS, Linux and Windows. The interface is in English and German.
+It needs nothing but Python 3.11+, only listens on `127.0.0.1`, and runs on macOS, Linux and Windows. The interface is in English, German and Spanish.
 
 ## Getting started
 
@@ -165,7 +165,7 @@ Pull the new code with `git pull`, then restart the hub: Settings → Server →
 - **A server shows “error”:** hover over its status to see the error and the last line of its output. The inspector starts the same entry directly.
 - **A tool is missing in the client:** check that the server is enabled and green, and that none of its tools is waiting for approval. Then reconnect the client.
 - **Port in use:** `lsof -iTCP:4747 -sTCP:LISTEN`. If you change the port, update the client URLs too.
-- **“MCP Hub needs Python 3.11 or newer”:** start it with a newer Python (see [Getting started](#getting-started)).
+- **“MCP CentralHub needs Python 3.11 or newer”:** start it with a newer Python (see [Getting started](#getting-started)).
 
 ## Contributing
 

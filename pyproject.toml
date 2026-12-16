@@ -1,6 +1,6 @@
 [project]
-name = "mcp-hub"
-version = "1.1.0"
+name = "mcp-centralhub"
+version = "1.2.0"
 description = "A local control panel for all MCP servers: one endpoint for every client, with a GUI to manage them."
 readme = "README.md"
 license = "MIT"

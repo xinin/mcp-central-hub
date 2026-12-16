@@ -1,4 +1,4 @@
-"""The version of MCP Hub. Its only source is `version` in pyproject.toml."""
+"""The version of MCP CentralHub. Its only source is `version` in pyproject.toml."""
 
 import tomllib
 from pathlib import Path

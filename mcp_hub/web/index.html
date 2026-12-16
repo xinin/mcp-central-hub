@@ -304,10 +304,12 @@
         </select>
       </label>
       <div class="fields" id="stdioFields">
-        <label class="f"><span data-i18n="s.commandLabel"><b>Befehl</b></span><input name="command" placeholder="npx" style="font-family:var(--mono)"></label>
+        <div class="f">
+          <label class="f"><span data-i18n="s.commandLabel"><b>Befehl</b></span><input name="command" placeholder="npx" style="font-family:var(--mono)"></label>
+          <div class="hint cmd-hint" aria-live="polite"><span id="commandHint" data-i18n="s.commandTip">Eine komplette Befehlszeile hier einfügen – sie wird sofort in Befehl und Argumente zerlegt.</span><button type="button" class="btn ghost" id="splitUndo" hidden data-i18n="s.undo">Rückgängig</button></div>
+        </div>
         <label class="f"><span data-i18n="s.argsLabel"><b>Argumente</b> – eins pro Zeile</span><textarea name="args" rows="4" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/Users/me/Documents"></textarea></label>
         <label class="f"><span data-i18n="s.cwdLabel"><b>Arbeitsverzeichnis</b> – optional, sonst der Hub-Ordner</span><input name="cwd" placeholder="~/Projects/app" data-i18n-placeholder="s.cwdPlaceholder" style="font-family:var(--mono)"></label>
-        <span class="hint" data-i18n="s.commandTip">Tipp: eine komplette Befehlszeile ins Feld „Befehl“ einfügen – sie wird beim Speichern automatisch in Befehl und Argumente zerlegt.</span>
         <div class="f">
           <span style="font-size:12.5px;color:var(--muted)"><b style="color:var(--ink)" data-i18n="s.envLabel">Umgebungsvariablen</b></span>
           <div class="env" id="envRows"></div>
@@ -480,7 +482,7 @@ function splitCommand(line) {
       else if (c === "\\" && quote === '"' && i + 1 < line.length) cur += line[++i];
       else cur += c;
     } else if (c === "'" || c === '"') { quote = c; has = true; }
-    else if (c === "\\" && i + 1 < line.length) { cur += line[++i]; has = true; }
+    else if (c === "\\" && /[\s'"\\]/.test(line[i + 1] || "")) { cur += line[++i]; has = true; }
     else if (/\s/.test(c)) { if (cur || has) out.push(cur); cur = ""; has = false; }
     else { cur += c; has = true; }
   }
@@ -1168,6 +1170,39 @@ function showTransportFields() {
   $("#editForm").url.required = kind !== "stdio";
 }
 $("#editForm").transport.onchange = showTransportFields;
+
+let commandBefore = null, keptCommand = null;
+function showCommandHint(n) {
+  $("#commandHint").textContent = n == null ? t("s.commandTip") : t("commandSplit", { n });
+  $("#splitUndo").hidden = n == null;
+}
+function splitCommandField() {
+  const f = $("#editForm");
+  const line = f.command.value.trim();
+  if (!/\s/.test(line)) return;
+  const [command, ...rest] = splitCommand(line);
+  if (!command) return;
+  if (!rest.length) return void (f.command.value = command);
+  commandBefore = { command: f.command.value, args: f.args.value };
+  f.command.value = command;
+  f.args.value = rest.join("\n");
+  showCommandHint(rest.length);
+}
+$("#editForm").command.addEventListener("input", e => {
+  if (e.inputType === "insertFromPaste") splitCommandField();
+  else if (commandBefore) { commandBefore = null; showCommandHint(); }
+});
+const autoSplit = () => { if ($("#editForm").command.value !== keptCommand) splitCommandField(); };
+$("#editForm").command.addEventListener("change", autoSplit);
+$("#editForm").args.addEventListener("input", () => { if (commandBefore) { commandBefore = null; showCommandHint(); } });
+$("#splitUndo").onclick = () => {
+  const f = $("#editForm");
+  f.command.value = keptCommand = commandBefore.command;
+  f.args.value = commandBefore.args;
+  commandBefore = null;
+  showCommandHint();
+  f.command.focus();
+};
 const updateUrlLock = lockButton($("#urlLock"), $("#editForm").url, () => "url");
 const updateSecretLock = lockButton($("#oauthSecretLock"), $("#editForm").oauthClientSecret, () => "oauth-client-secret");
 const OAUTH_FIELDS = { oauthClientId: "clientId", oauthClientSecret: "clientSecret", oauthScopes: "scopes", oauthAuthorizationUrl: "authorizationUrl", oauthTokenUrl: "tokenUrl" };
@@ -1187,6 +1222,8 @@ function openEditor(name, duplicate = false) {
   f.transport.value = transportOf(s);
   f.command.value = s.command || "";
   f.args.value = (s.args || []).join("\n");
+  commandBefore = keptCommand = null;
+  showCommandHint();
   f.cwd.value = s.cwd || "";
   f.url.value = s.url || "";
   updateUrlLock();
@@ -1217,9 +1254,9 @@ $("#editForm").onsubmit = async e => {
   if (f.redactSecrets.checked) entry.redactSecrets = true; else delete entry.redactSecrets;
   for (const key of ["type", "url", "headers", "command", "args", "env", "cwd", "oauth"]) delete entry[key];
   if (kind === "stdio") {
-    let command = f.command.value.trim();
-    let args = f.args.value.split("\n").map(a => a.trim()).filter(Boolean);
-    if (/\s/.test(command) && !args.length) [command, ...args] = splitCommand(command);
+    autoSplit();
+    const command = f.command.value.trim();
+    const args = f.args.value.split("\n").map(a => a.trim()).filter(Boolean);
     const env = readKv($("#envRows"));
     Object.assign(entry, { command, args }, Object.keys(env).length ? { env } : {}, f.cwd.value.trim() ? { cwd: f.cwd.value.trim() } : {});
   } else {

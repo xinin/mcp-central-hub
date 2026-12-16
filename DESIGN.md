@@ -128,7 +128,7 @@ components:
 
 A calm control center you open in passing and understand in seconds. The surface is restrained and warm gray, content sits in clear lists, and color almost always carries meaning: green means “running” or “primary action”, orange “deviating”, red “error”. Everything else lives behind a ⋯ menu or a list, not out on the surface.
 
-The density is that of a tool, not a marketing page: 14 px base type, technical values in monospace, figures in aligned columns, exceptions as small chips. The server list reads like a patch panel: an indicator light on the left, the figures in fixed columns, the switch on the right. Light and dark schemes are equal and follow the system setting unless “Appearance” in the settings pins one; the dark scheme is the everyday one, next to terminal and editor.
+The density is that of a tool, not a marketing page: 14 px base type, technical values in monospace, figures in aligned columns, exceptions as small chips. The server list reads like a patch panel: a lit switch on the left that both shows and sets the state, the figures in fixed columns on the right. Light and dark schemes are equal and follow the system setting unless “Appearance” in the settings pins one; the dark scheme is the everyday one, next to terminal and editor.
 
 There are no native operating-system controls. Selects, checkboxes and menus are custom components so they look and behave the same in both schemes.
 
@@ -237,7 +237,7 @@ Soft but not round: radii grow with the size of the element. Checkboxes 4 px, me
 - 16 px, 4 px radius, `muted` border, Well fill. Checked: Switch Green with a check mark in `on-accent` that fades in over 120 ms. Focus: 2 px ring with a 2 px offset.
 
 ### Switch
-- 32 × 18 px pill for on/off directly in lists; on = Switch Green. Only for states that take effect immediately, not in forms.
+- 32 × 18 px pill for on/off directly in lists; on = `active`, off = `muted` at 35 % over `line`. Only for states that take effect immediately, not in forms.
 
 ### FieldGroup
 - Several controls share one border (filter + sort, direction + sort type, profile picker + ⋯). No borders or focus rings of their own inside; the group shows hover and focus as a whole.
@@ -259,9 +259,9 @@ Replaces every native select.
 - In the header after a status dot: counts as a bold `ink` number with a `muted` unit (“6 servers”, “46 tools”, “3 clients”), 14 px apart, no separators. Problems follow in their status color (“1 awaiting sign-in”, “2 with errors”). Wraps only between items.
 
 ### Server row (Signature Component)
-- Grid: identity | figures | switch | ⋯. Identity holds the name with its tags, the description, the command in mono and, only when there is something to report, a line of chips (errors, sign-in, held tools, disabled tools, env, OAuth). Running state and usage are not chips.
-- **Indicator light:** 8 px dot in its own 20 px gutter left of the name, with a 3 px halo of its own color at 20 %. Signal Green running, Signal Orange starting (blinking, the only ambient motion; still under reduced motion) or awaiting sign-in, Signal Red error; a hollow `muted` ring when switched off. The state name is its tooltip.
-- **Figures:** right-aligned columns: tools (Figure type) and last use (13 px / 500) with the call count below. “–” when there is nothing to show. Below 600 px they become one line under the identity.
+- Grid: switch | identity | figures | ⋯. Identity holds the name with its tags, the description, the command in mono and, only when there is something to report, a line of chips (errors, sign-in, held tools, disabled tools, env, OAuth). Running state and usage are not chips.
+- **Lit switch:** the switch sits first, top-aligned with the name, and its track is the state light: `active` when the server runs, Signal Orange while it starts (the track pulses, the only ambient motion; still under reduced motion) or awaits sign-in, Signal Red on error, off when switched off. The state name is its tooltip and part of its accessible name; the chips spell out what is wrong.
+- **Figures:** right-aligned columns: tools (Figure type) and last use (13 px / 500) with the call count below. “–” when there is nothing to show. Below 600 px they become one line under the identity, and ⋯ moves up to the name.
 - Switched-off rows fade text and figures to 45 %.
 
 ### Log

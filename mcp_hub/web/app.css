@@ -210,20 +210,21 @@ input, textarea, select { font: inherit; font-size: 14px; line-height: 20px; col
 input:focus, textarea:focus, select:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
 textarea { font-family: var(--mono); font-size: 12.5px; resize: vertical; }
 .list { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 20px; align-items: center; padding: 14px 12px 14px 18px; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 16px 20px; align-items: center; padding: 14px 12px 14px 18px; border-top: 1px solid var(--line); }
 .row:first-child { border-top: 0; }
 .row.off .name, .row.off .cmd, .row.off .purpose, .row.off .figs { opacity: .45; }
-.srv { position: relative; min-width: 0; padding-left: 20px; }
+.srv { min-width: 0; }
 .figs { display: flex; gap: 24px; }
 .fig { display: grid; justify-items: end; text-align: right; min-width: 48px; line-height: 1.3; }
 .fig b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .fig span { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .fig.usage { min-width: 112px; }
 .fig.usage b { font-size: 13px; font-weight: 500; letter-spacing: 0; line-height: 21px; white-space: nowrap; }
-.row .switch { margin-left: 4px; }
+.row > .switch { align-self: start; margin: 2px -4px 0 0; }
 @media (max-width: 600px) {
-  .row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; padding-left: 14px; }
-  .figs { grid-row: 2; grid-column: 1 / -1; padding-left: 20px; gap: 16px; }
+  .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; padding-left: 14px; }
+  .figs { grid-row: 2; grid-column: 2 / -1; gap: 16px; }
+  .row > .actions { align-self: start; margin-top: -6px; }
   .fig, .fig.usage { display: flex; gap: 5px; align-items: baseline; min-width: 0; }
   .fig b, .fig.usage b { font-size: 13px; line-height: inherit; }
 }
@@ -264,13 +265,11 @@ button.tag-chip[aria-pressed="true"]:hover { color: var(--on-accent); border-col
 .chip { font-family: inherit; font-size: 11.5px; font-weight: 500; line-height: 18px; background: var(--chip); color: var(--muted); padding: 1px 8px; border-radius: 99px; cursor: pointer; border: 0; }
 .chip:hover { color: var(--ink); }
 .empty { padding: 48px 16px; text-align: center; color: var(--muted); }
-.sdot { position: absolute; left: 1px; top: 8px; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 55%, transparent); }
-.sdot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
-.sdot.warn { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
-.sdot.bad { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent); }
-.sdot.pulse { animation: led 1.4s ease-in-out infinite; }
-@keyframes led { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .sdot.pulse { animation: none; } }
+.switch.warn input:checked + span { background: var(--warn); }
+.switch.bad input:checked + span { background: var(--bad); }
+.switch.pulse input:checked + span { animation: led 1.4s ease-in-out infinite; }
+@keyframes led { 50% { background-color: color-mix(in srgb, var(--warn) 35%, var(--line)); } }
+@media (prefers-reduced-motion: reduce) { .switch.pulse input:checked + span { animation: none; } }
 .meta:empty { display: none; }
 .empty p { margin: 0 0 14px; }
 .welcome { padding: 28px 28px 8px; display: grid; gap: 6px; }
@@ -284,7 +283,7 @@ button.tag-chip[aria-pressed="true"]:hover { color: var(--on-accent); border-col
 .step-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .switch { position: relative; width: 32px; height: 18px; flex: none; }
 .switch input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
-.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: .15s; }
+.switch span { position: absolute; inset: 0; background: color-mix(in srgb, var(--muted) 35%, var(--line)); border-radius: 99px; transition: .15s; }
 .switch span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: .15s; }
 .switch input:checked + span { background: var(--active); }
 .switch input:checked + span::after { transform: translateX(14px); }

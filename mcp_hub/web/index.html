@@ -868,10 +868,9 @@ function renderTagFilter() {
   if (tagFilter.size) bar.append(el("button", { type: "button", className: "tag-clear", textContent: t("tagFilterClear"), onclick: () => { tagFilter.clear(); renderList(); } }));
 }
 
-function serverDot(on, h) {
+function serverState(on, h) {
   const state = !on ? "off" : !h ? "starting" : h.state === "error" && h.retryAt ? "starting" : h.state;
-  const cls = { running: "ok", error: "bad", auth: "warn", starting: "warn pulse" }[state] || "";
-  return el("span", { className: `sdot ${cls}`, title: t(`state.${state}`), ariaHidden: "true" });
+  return { text: t(`state.${state}`), cls: { error: "bad", auth: "warn", starting: "warn pulse" }[state] || "" };
 }
 
 function welcome() {
@@ -922,7 +921,9 @@ function renderList() {
     const row = document.createElement("div");
     row.className = "row" + (on ? "" : " off");
     row.dataset.name = name;
+    const st = serverState(on, hubStatus[name]);
     row.innerHTML = `
+      <label class="switch ${st.cls}" title="${st.text}"><input type="checkbox" ${on ? "checked" : ""}><span></span></label>
       <div class="srv">
         <div class="name"></div>
         <div class="purpose"></div>
@@ -930,7 +931,6 @@ function renderList() {
         <div class="meta"></div>
       </div>
       <div class="figs"></div>
-      <label class="switch" title="${t(on ? "disable" : "enable")}"><input type="checkbox" ${on ? "checked" : ""}><span></span></label>
       <div class="actions">
         <button class="btn ghost dots" aria-label="${t("options")}" aria-haspopup="menu" aria-expanded="false">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
@@ -946,7 +946,7 @@ function renderList() {
           <button role="menuitem" class="danger" data-act="del">${t("delete")}</button>
         </div>
       </div>`;
-    $(".name", row).replaceChildren(serverDot(on, hubStatus[name]), name);
+    $(".name", row).replaceChildren(name);
     for (const tag of s.tags || []) {
       $(".name", row).append(el("button", {
         type: "button", className: "tag-chip small", textContent: tag, ariaPressed: String(tagFilter.has(tagKey(tag))),
@@ -1013,7 +1013,7 @@ function renderList() {
     }
     const headerCount = Object.keys(s.headers || {}).length;
     if (headerCount) meta.append(el("span", { className: "chip", textContent: t("headerCount", { n: headerCount }), style: "cursor:default" }));
-    $("input", row).setAttribute("aria-label", `${name}: ${t(on ? "disable" : "enable")}`);
+    $("input", row).setAttribute("aria-label", `${name}: ${st.text}`);
     $(".dots", row).setAttribute("aria-label", `${name}: ${t("options")}`);
     $("input", row).onchange = e => saveServers(current => ({ ...current, [name]: { ...current[name], enabled: e.target.checked } }));
     $(".dots", row).onclick = e => { e.stopPropagation(); toggleMenu(row); };
